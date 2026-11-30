@@ -3,11 +3,5 @@
 	"extends": [
 		"github>yuyuyuyuyu-dev/repo-config",
 		"github>yuyuyuyuyu-dev/repo-config:compose-multiplatform"
-	],
-	"packageRules": [
-		{
-			"matchFileNames": ["gradle/libs.versions.toml"],
-			"enabled": false
-		}
 	]
 }
