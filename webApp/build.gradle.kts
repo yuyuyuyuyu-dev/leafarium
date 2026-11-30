@@ -26,6 +26,33 @@ detekt {
     config.setFrom(rootProject.files("config/detekt/detekt.yml"))
 }
 
+val supabaseUrl = providers.gradleProperty("leafarium.supabase.url")
+val supabasePublishableKey = providers.gradleProperty("leafarium.supabase.publishableKey")
+
+val generateSupabaseConfig by tasks.registering {
+    val url = supabaseUrl
+    val publishableKey = supabasePublishableKey
+    val outputDirectory = layout.buildDirectory.dir("generated/supabaseConfig/kotlin")
+    inputs.property("url", url)
+    inputs.property("publishableKey", publishableKey)
+    outputs.dir(outputDirectory)
+    doLast {
+        val file = outputDirectory.get().file("dev/yuyuyuyuyu/leafarium/SupabaseConfig.kt").asFile
+        file.parentFile.mkdirs()
+        file.writeText(
+            """
+            |package dev.yuyuyuyuyu.leafarium
+            |
+            |internal object SupabaseConfig {
+            |    const val URL = "${url.get()}"
+            |    const val PUBLISHABLE_KEY = "${publishableKey.get()}"
+            |}
+            |
+            """.trimMargin(),
+        )
+    }
+}
+
 kotlin {
     @OptIn(ExperimentalWasmDsl::class)
     wasmJs {
@@ -34,10 +61,14 @@ kotlin {
     }
 
     sourceSets {
-        wasmJsMain.dependencies {
-            implementation(project(":shared"))
+        wasmJsMain {
+            kotlin.srcDir(generateSupabaseConfig)
+            dependencies {
+                implementation(project(":shared"))
 
-            implementation(libs.compose.ui)
+                implementation(libs.compose.ui)
+                implementation(libs.ktor.client.js)
+            }
         }
     }
 }

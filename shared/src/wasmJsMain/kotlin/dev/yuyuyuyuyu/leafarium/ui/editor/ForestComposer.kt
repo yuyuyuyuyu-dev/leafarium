@@ -16,6 +16,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -25,10 +26,17 @@ import androidx.compose.ui.unit.sp
 import dev.yuyuyuyuyu.leafarium.sample.SampleForest
 import dev.yuyuyuyuyu.leafarium.theme.LeafariumColors
 import dev.yuyuyuyuyu.leafarium.ui.tree.Avatar
+import kotlinx.coroutines.launch
 
 @Composable
-fun ForestComposer(modifier: Modifier = Modifier) {
+fun ForestComposer(
+    onPost: suspend (String) -> Boolean,
+    modifier: Modifier = Modifier,
+) {
     var draft by remember { mutableStateOf(TextFieldValue()) }
+    var posting by remember { mutableStateOf(false) }
+    var failed by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
     Column(modifier.fillMaxWidth()) {
         Row(
             modifier = Modifier.padding(horizontal = 24.dp, vertical = 16.dp),
@@ -53,9 +61,24 @@ fun ForestComposer(modifier: Modifier = Modifier) {
                     )
                     MarkdownBadge("Markdown", Modifier.padding(start = 8.dp))
                     Spacer(Modifier.weight(1f))
-                    Button(onClick = { draft = TextFieldValue() }, enabled = draft.text.isNotBlank()) {
+                    Button(
+                        onClick = {
+                            scope.launch {
+                                posting = true
+                                failed = !onPost(draft.text.trim())
+                                if (!failed) {
+                                    draft = TextFieldValue()
+                                }
+                                posting = false
+                            }
+                        },
+                        enabled = draft.text.isNotBlank() && !posting,
+                    ) {
                         Text("Post Leaf")
                     }
+                }
+                if (failed) {
+                    PostFailure()
                 }
             }
         }

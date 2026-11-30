@@ -29,6 +29,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -47,6 +48,7 @@ import dev.yuyuyuyuyu.leafarium.sample.SampleForest
 import dev.yuyuyuyuyu.leafarium.theme.LeafariumColors
 import dev.yuyuyuyuyu.leafarium.ui.leaf.LeafBody
 import dev.yuyuyuyuyu.leafarium.ui.tree.Avatar
+import kotlinx.coroutines.launch
 
 private enum class EditorMode(
     val label: String,
@@ -56,9 +58,15 @@ private enum class EditorMode(
 }
 
 @Composable
-fun NewLeafDialog(onDismiss: () -> Unit) {
+fun NewLeafDialog(
+    onPost: suspend (String) -> Boolean,
+    onDismiss: () -> Unit,
+) {
     var draft by remember { mutableStateOf(TextFieldValue()) }
     var mode by remember { mutableStateOf(EditorMode.Write) }
+    var posting by remember { mutableStateOf(false) }
+    var failed by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Surface(
             shape = RoundedCornerShape(20.dp),
@@ -73,11 +81,23 @@ fun NewLeafDialog(onDismiss: () -> Unit) {
                 NewLeafHeader(mode = mode, onModeChange = { mode = it }, onClose = onDismiss)
                 HorizontalDivider(color = LeafariumColors.Line)
                 NewLeafEditor(mode = mode, draft = draft, onDraftChange = { draft = it })
+                if (failed) {
+                    PostFailure(Modifier.padding(start = 24.dp, end = 24.dp, bottom = 12.dp))
+                }
                 HorizontalDivider(color = LeafariumColors.Line)
                 NewLeafFooter(
-                    canPost = draft.text.isNotBlank(),
+                    canPost = draft.text.isNotBlank() && !posting,
                     onApply = { draft = draft.applying(it) },
-                    onPost = onDismiss,
+                    onPost = {
+                        scope.launch {
+                            posting = true
+                            failed = !onPost(draft.text.trim())
+                            posting = false
+                            if (!failed) {
+                                onDismiss()
+                            }
+                        }
+                    },
                 )
             }
         }

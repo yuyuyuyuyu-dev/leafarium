@@ -4,6 +4,7 @@ plugins {
     alias(libs.plugins.kotlinMultiplatform)
     alias(libs.plugins.composeMultiplatform)
     alias(libs.plugins.composeCompiler)
+    alias(libs.plugins.kotlinSerialization)
     alias(libs.plugins.ktlint)
     alias(libs.plugins.detekt)
 }
@@ -48,9 +49,16 @@ kotlin {
             implementation(libs.compose.uiToolingPreview)
             implementation(libs.androidx.lifecycle.viewmodelCompose)
             implementation(libs.androidx.lifecycle.runtimeCompose)
+            api(libs.supabase.auth)
+            api(libs.supabase.postgrest)
+            implementation(libs.kotlinx.datetime)
         }
         webTest.dependencies {
             implementation(libs.kotlin.test)
+        }
+        wasmJsTest.dependencies {
+            implementation(libs.compose.uiTest)
+            implementation(libs.ktor.client.mock)
         }
     }
 }
