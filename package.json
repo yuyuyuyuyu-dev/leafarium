@@ -2,9 +2,11 @@
 	"name": "leafarium",
 	"private": true,
 	"scripts": {
-		"biome": "biome"
+		"biome": "biome",
+		"supabase": "supabase"
 	},
 	"devDependencies": {
-		"@biomejs/biome": "2.6.9"
+		"@biomejs/biome": "2.6.9",
+		"supabase": "3.4.0"
 	}
 }
