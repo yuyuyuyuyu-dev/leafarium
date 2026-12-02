@@ -50,13 +50,6 @@ import dev.yuyuyuyuyu.leafarium.ui.leaf.LeafBody
 import dev.yuyuyuyuyu.leafarium.ui.tree.Avatar
 import kotlinx.coroutines.launch
 
-private enum class EditorMode(
-    val label: String,
-) {
-    Write("Write"),
-    Preview("Preview"),
-}
-
 @Composable
 fun NewLeafDialog(
     onPost: suspend (String) -> Boolean,
@@ -134,19 +127,10 @@ private fun NewLeafEditor(
                 }
 
                 EditorMode.Preview -> {
-                    if (draft.text.isBlank()) {
-                        Text(
-                            "Nothing to preview yet",
-                            color = LeafariumColors.Muted,
-                            modifier = Modifier.padding(vertical = 8.dp),
-                        )
-                    } else {
-                        LeafBody(
-                            draft.text,
-                            Modifier.padding(vertical = 8.dp),
-                            MaterialTheme.typography.bodyLarge.copy(fontSize = 17.sp),
-                        )
-                    }
+                    LeafPreview(
+                        draft = draft.text,
+                        textStyle = MaterialTheme.typography.bodyLarge.copy(fontSize = 17.sp),
+                    )
                 }
             }
         }
@@ -168,30 +152,7 @@ private fun NewLeafHeader(
             Icon(Icons.Rounded.Close, contentDescription = "Close")
         }
         Text("New Leaf", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
-        Row(
-            modifier =
-                Modifier
-                    .clip(CircleShape)
-                    .background(LeafariumColors.Chip)
-                    .padding(4.dp)
-                    .selectableGroup(),
-        ) {
-            EditorMode.entries.forEach { entry ->
-                val selected = entry == mode
-                Text(
-                    text = entry.label,
-                    style = MaterialTheme.typography.labelMedium,
-                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-                    color = if (selected) LeafariumColors.Ink else LeafariumColors.Subtle,
-                    modifier =
-                        Modifier
-                            .clip(CircleShape)
-                            .background(if (selected) LeafariumColors.Surface else LeafariumColors.Chip)
-                            .selectable(selected = selected, role = Role.Tab) { onModeChange(entry) }
-                            .padding(horizontal = 16.dp, vertical = 9.dp),
-                )
-            }
-        }
+        EditorModeSwitch(mode = mode, onModeChange = onModeChange)
     }
 }
 

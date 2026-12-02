@@ -54,6 +54,21 @@ class PostLeafTest {
         }
 
     @Test
+    fun shouldPreviewTheDraftInTheForest() =
+        runComposeUiTest {
+            // Arrange
+            open(wide)
+            onNodeWithContentDescription("What is growing on your Tree?").performTextInput("Growing **slowly**")
+
+            // Act
+            onNodeWithText("Preview").performClick()
+
+            // Assert
+            waitUntilShown("Growing slowly")
+            assertEquals(emptyList(), supabase.leaves)
+        }
+
+    @Test
     fun shouldShowALeafPostedFromTheNewLeafDialog() =
         runComposeUiTest {
             // Arrange

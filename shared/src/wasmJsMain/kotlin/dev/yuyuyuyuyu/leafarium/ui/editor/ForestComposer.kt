@@ -34,6 +34,7 @@ fun ForestComposer(
     modifier: Modifier = Modifier,
 ) {
     var draft by remember { mutableStateOf(TextFieldValue()) }
+    var mode by remember { mutableStateOf(EditorMode.Write) }
     var posting by remember { mutableStateOf(false) }
     var failed by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
@@ -44,13 +45,7 @@ fun ForestComposer(
         ) {
             Avatar(SampleForest.me)
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                LeafTextField(
-                    value = draft,
-                    onValueChange = { draft = it },
-                    placeholder = "What is growing on your Tree?",
-                    textStyle = MaterialTheme.typography.bodyLarge.copy(fontSize = 18.sp, lineHeight = 27.sp),
-                    modifier = Modifier.heightIn(min = 56.dp),
-                )
+                ForestEditor(mode = mode, draft = draft, onDraftChange = { draft = it })
                 FlowRow(
                     verticalArrangement = Arrangement.Center,
                     itemVerticalAlignment = Alignment.CenterVertically,
@@ -61,6 +56,7 @@ fun ForestComposer(
                     )
                     MarkdownBadge("Markdown", Modifier.padding(start = 8.dp))
                     Spacer(Modifier.weight(1f))
+                    EditorModeSwitch(mode = mode, onModeChange = { mode = it }, modifier = Modifier.padding(end = 12.dp))
                     Button(
                         onClick = {
                             scope.launch {
@@ -68,6 +64,7 @@ fun ForestComposer(
                                 failed = !onPost(draft.text.trim())
                                 if (!failed) {
                                     draft = TextFieldValue()
+                                    mode = EditorMode.Write
                                 }
                                 posting = false
                             }
@@ -83,5 +80,29 @@ fun ForestComposer(
             }
         }
         HorizontalDivider(color = LeafariumColors.Line)
+    }
+}
+
+@Composable
+private fun ForestEditor(
+    mode: EditorMode,
+    draft: TextFieldValue,
+    onDraftChange: (TextFieldValue) -> Unit,
+) {
+    val textStyle = MaterialTheme.typography.bodyLarge.copy(fontSize = 18.sp, lineHeight = 27.sp)
+    when (mode) {
+        EditorMode.Write -> {
+            LeafTextField(
+                value = draft,
+                onValueChange = onDraftChange,
+                placeholder = "What is growing on your Tree?",
+                textStyle = textStyle,
+                modifier = Modifier.heightIn(min = 56.dp),
+            )
+        }
+
+        EditorMode.Preview -> {
+            LeafPreview(draft = draft.text, textStyle = textStyle, modifier = Modifier.heightIn(min = 56.dp))
+        }
     }
 }
