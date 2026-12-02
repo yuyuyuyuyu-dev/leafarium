@@ -5,10 +5,12 @@ import androidx.compose.material3.Typography
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
+import dev.snipme.highlights.model.SyntaxTheme
 
 @Composable
 fun LeafariumTheme(content: @Composable () -> Unit) {
@@ -33,6 +35,7 @@ object LeafariumColors {
     val PrimarySoft = Color(0xFFE2EDDB)
     val Chip = Color(0xFFECE8DA)
     val Code = Color(0xFFEEEBDF)
+    val Keyword = Color(0xFF9A3F14)
     val Banner = Color(0xFFDDE8D5)
     val Scrim = Color(0x731C2620)
 }
@@ -46,6 +49,20 @@ enum class AvatarTone(
     Bark(background = Color(0xFFE8DCC4), content = Color(0xFF6B4E1F)),
     Sky(background = Color(0xFFD5E0E8), content = Color(0xFF2D4E66)),
 }
+
+val leafariumSyntaxTheme =
+    SyntaxTheme(
+        key = "leafarium",
+        code = LeafariumColors.Ink.toArgb(),
+        keyword = LeafariumColors.Keyword.toArgb(),
+        string = LeafariumColors.PrimaryDeep.toArgb(),
+        literal = AvatarTone.Sky.content.toArgb(),
+        comment = LeafariumColors.Muted.toArgb(),
+        metadata = AvatarTone.Bark.content.toArgb(),
+        multilineComment = LeafariumColors.Muted.toArgb(),
+        punctuation = LeafariumColors.Subtle.toArgb(),
+        mark = LeafariumColors.Ink.toArgb(),
+    )
 
 private val leafariumColorScheme =
     lightColorScheme(
