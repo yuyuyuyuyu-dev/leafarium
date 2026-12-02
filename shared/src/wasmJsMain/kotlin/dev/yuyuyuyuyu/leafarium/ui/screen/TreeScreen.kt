@@ -31,6 +31,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import dev.yuyuyuyuyu.leafarium.data.MyLeaves
 import dev.yuyuyuyuyu.leafarium.sample.SampleForest
 import dev.yuyuyuyuyu.leafarium.sample.Tree
 import dev.yuyuyuyuyu.leafarium.theme.LeafariumColors
@@ -45,16 +46,19 @@ private val treeSections = listOf("Leaves", "Replies", "Likes")
 @Composable
 fun TreeScreen(
     handle: String,
+    myLeaves: MyLeaves,
     navigator: Navigator,
     modifier: Modifier = Modifier,
 ) {
     val tree = SampleForest.trees[handle]
+    val grown = if (tree == SampleForest.me) myLeaves.leaves else SampleForest.leavesOf(handle)
+    val leafCount = if (tree == SampleForest.me) grown.size else tree?.leafCount
     var section by remember(handle) { mutableIntStateOf(0) }
     LazyColumn(modifier) {
         item {
             ScreenHeader(
                 title = tree?.name ?: "Tree",
-                subtitle = tree?.let { "${it.leafCount} Leaves" },
+                subtitle = leafCount?.let { "$it Leaves" },
                 onBack = navigator.back,
                 divider = false,
             )
@@ -76,7 +80,7 @@ fun TreeScreen(
                 }
             }
         }
-        val leaves = if (section == 0) SampleForest.leavesOf(handle) else emptyList()
+        val leaves = if (section == 0) grown else emptyList()
         if (leaves.isEmpty()) {
             item { EmptyState("No ${treeSections[section].lowercase()} here yet.") }
         }

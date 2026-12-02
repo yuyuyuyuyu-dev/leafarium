@@ -29,6 +29,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -47,18 +48,18 @@ import dev.yuyuyuyuyu.leafarium.sample.SampleForest
 import dev.yuyuyuyuyu.leafarium.theme.LeafariumColors
 import dev.yuyuyuyuyu.leafarium.ui.leaf.LeafBody
 import dev.yuyuyuyuyu.leafarium.ui.tree.Avatar
-
-private enum class EditorMode(
-    val label: String,
-) {
-    Write("Write"),
-    Preview("Preview"),
-}
+import kotlinx.coroutines.launch
 
 @Composable
-fun NewLeafDialog(onDismiss: () -> Unit) {
+fun NewLeafDialog(
+    onPost: suspend (String) -> Boolean,
+    onDismiss: () -> Unit,
+) {
     var draft by remember { mutableStateOf(TextFieldValue()) }
     var mode by remember { mutableStateOf(EditorMode.Write) }
+    var posting by remember { mutableStateOf(false) }
+    var failed by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Surface(
             shape = RoundedCornerShape(20.dp),
@@ -73,11 +74,23 @@ fun NewLeafDialog(onDismiss: () -> Unit) {
                 NewLeafHeader(mode = mode, onModeChange = { mode = it }, onClose = onDismiss)
                 HorizontalDivider(color = LeafariumColors.Line)
                 NewLeafEditor(mode = mode, draft = draft, onDraftChange = { draft = it })
+                if (failed) {
+                    PostFailure(Modifier.padding(start = 24.dp, end = 24.dp, bottom = 12.dp))
+                }
                 HorizontalDivider(color = LeafariumColors.Line)
                 NewLeafFooter(
-                    canPost = draft.text.isNotBlank(),
+                    canPost = draft.text.isNotBlank() && !posting,
                     onApply = { draft = draft.applying(it) },
-                    onPost = onDismiss,
+                    onPost = {
+                        scope.launch {
+                            posting = true
+                            failed = !onPost(draft.text.trim())
+                            posting = false
+                            if (!failed) {
+                                onDismiss()
+                            }
+                        }
+                    },
                 )
             }
         }
@@ -114,19 +127,10 @@ private fun NewLeafEditor(
                 }
 
                 EditorMode.Preview -> {
-                    if (draft.text.isBlank()) {
-                        Text(
-                            "Nothing to preview yet",
-                            color = LeafariumColors.Muted,
-                            modifier = Modifier.padding(vertical = 8.dp),
-                        )
-                    } else {
-                        LeafBody(
-                            draft.text,
-                            Modifier.padding(vertical = 8.dp),
-                            MaterialTheme.typography.bodyLarge.copy(fontSize = 17.sp),
-                        )
-                    }
+                    LeafPreview(
+                        draft = draft.text,
+                        textStyle = MaterialTheme.typography.bodyLarge.copy(fontSize = 17.sp),
+                    )
                 }
             }
         }
@@ -148,30 +152,7 @@ private fun NewLeafHeader(
             Icon(Icons.Rounded.Close, contentDescription = "Close")
         }
         Text("New Leaf", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
-        Row(
-            modifier =
-                Modifier
-                    .clip(CircleShape)
-                    .background(LeafariumColors.Chip)
-                    .padding(4.dp)
-                    .selectableGroup(),
-        ) {
-            EditorMode.entries.forEach { entry ->
-                val selected = entry == mode
-                Text(
-                    text = entry.label,
-                    style = MaterialTheme.typography.labelMedium,
-                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-                    color = if (selected) LeafariumColors.Ink else LeafariumColors.Subtle,
-                    modifier =
-                        Modifier
-                            .clip(CircleShape)
-                            .background(if (selected) LeafariumColors.Surface else LeafariumColors.Chip)
-                            .selectable(selected = selected, role = Role.Tab) { onModeChange(entry) }
-                            .padding(horizontal = 16.dp, vertical = 9.dp),
-                )
-            }
-        }
+        EditorModeSwitch(mode = mode, onModeChange = onModeChange)
     }
 }
 

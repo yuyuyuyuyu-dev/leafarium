@@ -1,0 +1,7 @@
+{
+	"$schema": "https://supabase.com/schemas/config/v1.json",
+	"project_id": "leafarium",
+	"auth": {
+		"enable_anonymous_sign_ins": true
+	}
+}

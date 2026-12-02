@@ -25,6 +25,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import dev.yuyuyuyuyu.leafarium.data.MyLeaves
 import dev.yuyuyuyuyu.leafarium.sample.Leaf
 import dev.yuyuyuyuyu.leafarium.sample.SampleForest
 import dev.yuyuyuyuyu.leafarium.theme.LeafariumColors
@@ -39,10 +40,11 @@ import dev.yuyuyuyuyu.leafarium.ui.tree.FollowButton
 @Composable
 fun LeafScreen(
     leafId: String,
+    myLeaves: MyLeaves,
     navigator: Navigator,
     modifier: Modifier = Modifier,
 ) {
-    val leaf = SampleForest.leaf(leafId)
+    val leaf = myLeaves.leaves.firstOrNull { it.id == leafId } ?: SampleForest.leaf(leafId)
     LazyColumn(modifier) {
         item { ScreenHeader(title = "Leaf", onBack = navigator.back) }
         if (leaf == null) {
