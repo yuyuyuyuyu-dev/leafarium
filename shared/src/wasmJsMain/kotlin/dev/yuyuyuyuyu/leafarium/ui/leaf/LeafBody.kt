@@ -3,6 +3,7 @@ package dev.yuyuyuyuyu.leafarium.ui.leaf
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextLinkStyles
@@ -10,10 +11,15 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.sp
+import com.mikepenz.markdown.compose.components.markdownComponents
+import com.mikepenz.markdown.compose.elements.MarkdownHighlightedCodeBlock
+import com.mikepenz.markdown.compose.elements.MarkdownHighlightedCodeFence
 import com.mikepenz.markdown.m3.Markdown
 import com.mikepenz.markdown.m3.markdownColor
 import com.mikepenz.markdown.m3.markdownTypography
+import dev.snipme.highlights.Highlights
 import dev.yuyuyuyuyu.leafarium.theme.LeafariumColors
+import dev.yuyuyuyuyu.leafarium.theme.leafariumSyntaxTheme
 
 @Composable
 fun LeafBody(
@@ -51,6 +57,25 @@ fun LeafBody(
                     TextLinkStyles(
                         style = SpanStyle(color = LeafariumColors.Primary, textDecoration = TextDecoration.Underline),
                     ),
+            ),
+        components =
+            markdownComponents(
+                codeFence = {
+                    MarkdownHighlightedCodeFence(
+                        content = it.content,
+                        node = it.node,
+                        style = it.typography.code,
+                        highlightsBuilder = remember { Highlights.Builder(theme = leafariumSyntaxTheme) },
+                    )
+                },
+                codeBlock = {
+                    MarkdownHighlightedCodeBlock(
+                        content = it.content,
+                        node = it.node,
+                        style = it.typography.code,
+                        highlightsBuilder = remember { Highlights.Builder(theme = leafariumSyntaxTheme) },
+                    )
+                },
             ),
         modifier = modifier.fillMaxWidth(),
     )

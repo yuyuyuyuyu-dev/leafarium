@@ -44,6 +44,8 @@ kotlin {
             implementation(libs.compose.material3)
             implementation(libs.compose.materialIconsExtended)
             implementation(libs.markdownRenderer.m3)
+            implementation(libs.markdownRenderer.code)
+            implementation(libs.highlights)
             implementation(libs.compose.ui)
             implementation(libs.compose.components.resources)
             implementation(libs.compose.uiToolingPreview)
