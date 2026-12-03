@@ -1,5 +1,6 @@
 package dev.yuyuyuyuyu.leafarium.ui.navigation
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -18,10 +19,13 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.Login
 import androidx.compose.material.icons.rounded.Eco
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -62,6 +66,15 @@ fun SideNavigation(
         ) {
             Icon(Icons.Rounded.Eco, contentDescription = null, modifier = Modifier.padding(end = 8.dp))
             Text("New Leaf", fontSize = 16.sp)
+        }
+        OutlinedButton(
+            onClick = navigator.signIn,
+            modifier = Modifier.padding(top = 4.dp).fillMaxWidth().height(52.dp),
+            border = BorderStroke(1.dp, LeafariumColors.Outline),
+            colors = ButtonDefaults.outlinedButtonColors(contentColor = LeafariumColors.PrimaryDeep),
+        ) {
+            Icon(Icons.AutoMirrored.Rounded.Login, contentDescription = null, modifier = Modifier.padding(end = 8.dp))
+            Text("Sign in", fontSize = 16.sp)
         }
         Spacer(Modifier.height(32.dp))
         Row(

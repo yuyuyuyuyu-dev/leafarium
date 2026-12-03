@@ -24,6 +24,8 @@ import dev.yuyuyuyuyu.leafarium.data.MyLeaves
 import dev.yuyuyuyuyu.leafarium.sample.SampleForest
 import dev.yuyuyuyuyu.leafarium.theme.LeafariumColors
 import dev.yuyuyuyuyu.leafarium.theme.LeafariumTheme
+import dev.yuyuyuyuyu.leafarium.ui.auth.AuthFlow
+import dev.yuyuyuyuyu.leafarium.ui.auth.AuthScreen
 import dev.yuyuyuyuyu.leafarium.ui.editor.NewLeafDialog
 import dev.yuyuyuyuyu.leafarium.ui.navigation.CompactBottomBar
 import dev.yuyuyuyuyu.leafarium.ui.navigation.CompactTopBar
@@ -46,6 +48,7 @@ fun App(supabase: SupabaseClient) {
         LaunchedEffect(myLeaves) { myLeaves.load() }
         var backStack by remember { mutableStateOf(listOf<Screen>(Screen.Forest)) }
         var writingLeaf by remember { mutableStateOf(false) }
+        var authScreen by remember { mutableStateOf<AuthScreen?>(null) }
         val navigator =
             remember {
                 Navigator(
@@ -54,15 +57,21 @@ fun App(supabase: SupabaseClient) {
                     open = { destination -> backStack = listOf(destination.screen) },
                     back = { backStack = backStack.dropLast(1).ifEmpty { listOf(Screen.Forest) } },
                     newLeaf = { writingLeaf = true },
+                    signIn = { authScreen = AuthScreen.SignIn },
                 )
             }
         val screen = backStack.last()
         val destination = screen.destination ?: backStack.first().destination
-        BoxWithConstraints(Modifier.fillMaxSize().background(LeafariumColors.Ground)) {
-            if (maxWidth >= 720.dp) {
-                WideLayout(screen, destination, navigator, myLeaves, showAside = maxWidth >= 1120.dp)
-            } else {
-                CompactLayout(screen, destination, navigator, myLeaves)
+        val shownAuthScreen = authScreen
+        if (shownAuthScreen != null) {
+            AuthFlow(screen = shownAuthScreen, onOpen = { authScreen = it }, onClose = { authScreen = null })
+        } else {
+            BoxWithConstraints(Modifier.fillMaxSize().background(LeafariumColors.Ground)) {
+                if (maxWidth >= 720.dp) {
+                    WideLayout(screen, destination, navigator, myLeaves, showAside = maxWidth >= 1120.dp)
+                } else {
+                    CompactLayout(screen, destination, navigator, myLeaves)
+                }
             }
         }
         if (writingLeaf) {
@@ -137,7 +146,7 @@ private fun CompactLayout(
         containerColor = LeafariumColors.Surface,
         topBar = {
             if (topLevel != null && topLevel != Destination.MyTree) {
-                CompactTopBar(topLevel.label)
+                CompactTopBar(title = topLevel.label, onSignIn = navigator.signIn)
             }
         },
         bottomBar = { CompactBottomBar(destination, navigator) },
