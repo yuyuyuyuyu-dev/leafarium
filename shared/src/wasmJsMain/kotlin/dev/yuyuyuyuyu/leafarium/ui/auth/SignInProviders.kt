@@ -4,11 +4,13 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
@@ -18,9 +20,14 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.yuyuyuyuyu.leafarium.theme.LeafariumColors
+import leafarium.shared.generated.resources.Res
+import leafarium.shared.generated.resources.google_sans_medium
+import org.jetbrains.compose.resources.Font
 import org.jetbrains.compose.resources.painterResource
 
 @Composable
@@ -47,10 +54,24 @@ private fun SignInProviderButton(provider: SignInProvider) {
     OutlinedButton(
         onClick = {},
         modifier = Modifier.fillMaxWidth().height(48.dp),
-        border = BorderStroke(1.dp, LeafariumColors.Outline),
-        colors = ButtonDefaults.outlinedButtonColors(containerColor = Color.White, contentColor = LeafariumColors.Ink),
+        border = BorderStroke(1.dp, SignInButtonColors.Outline),
+        colors = ButtonDefaults.outlinedButtonColors(containerColor = Color.White, contentColor = SignInButtonColors.Text),
+        contentPadding = PaddingValues(horizontal = 14.4.dp),
     ) {
-        Image(painterResource(provider.logo), contentDescription = null, modifier = Modifier.padding(end = 10.dp).size(18.dp))
-        Text("Continue with ${provider.label}", fontSize = 15.sp)
+        Image(painterResource(provider.logo), contentDescription = null, modifier = Modifier.size(24.dp))
+        Spacer(Modifier.width(12.dp))
+        Text(
+            text = "Continue with ${provider.label}",
+            fontFamily = FontFamily(Font(Res.font.google_sans_medium, weight = FontWeight.Medium)),
+            fontWeight = FontWeight.Medium,
+            fontSize = 16.8.sp,
+            lineHeight = 24.sp,
+        )
     }
+}
+
+@Suppress("MagicNumber")
+private object SignInButtonColors {
+    val Outline = Color(0xFF747775)
+    val Text = Color(0xFF1F1F1F)
 }
