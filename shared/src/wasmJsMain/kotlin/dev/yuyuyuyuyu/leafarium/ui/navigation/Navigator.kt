@@ -48,4 +48,5 @@ class Navigator(
     val open: (Destination) -> Unit,
     val back: () -> Unit,
     val newLeaf: () -> Unit,
+    val signIn: () -> Unit,
 )
