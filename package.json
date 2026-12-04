@@ -6,7 +6,7 @@
 		"supabase": "supabase"
 	},
 	"devDependencies": {
-		"@biomejs/biome": "2.6.9",
+		"@biomejs/biome": "2.6.10",
 		"supabase": "3.5.0"
 	}
 }
