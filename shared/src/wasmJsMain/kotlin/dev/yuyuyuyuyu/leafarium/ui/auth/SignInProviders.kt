@@ -27,6 +27,7 @@ import androidx.compose.ui.unit.sp
 import dev.yuyuyuyuyu.leafarium.theme.LeafariumColors
 import leafarium.shared.generated.resources.Res
 import leafarium.shared.generated.resources.google_sans_medium
+import leafarium.shared.generated.resources.logo_google
 import org.jetbrains.compose.resources.Font
 import org.jetbrains.compose.resources.painterResource
 
@@ -36,11 +37,7 @@ fun SignInProviders(
     modifier: Modifier = Modifier,
 ) {
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(24.dp)) {
-        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            SignInProvider.entries.forEach { provider ->
-                SignInProviderButton(provider = provider)
-            }
-        }
+        GoogleSignInButton()
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             HorizontalDivider(Modifier.weight(1f), color = LeafariumColors.Line)
             Text(emailDividerText, style = MaterialTheme.typography.bodySmall, fontSize = 13.sp, color = LeafariumColors.Muted)
@@ -50,18 +47,18 @@ fun SignInProviders(
 }
 
 @Composable
-private fun SignInProviderButton(provider: SignInProvider) {
+private fun GoogleSignInButton() {
     OutlinedButton(
         onClick = {},
         modifier = Modifier.fillMaxWidth().height(48.dp),
-        border = BorderStroke(1.dp, SignInButtonColors.Outline),
-        colors = ButtonDefaults.outlinedButtonColors(containerColor = Color.White, contentColor = SignInButtonColors.Text),
+        border = BorderStroke(1.dp, GoogleSignInButtonColors.Outline),
+        colors = ButtonDefaults.outlinedButtonColors(containerColor = Color.White, contentColor = GoogleSignInButtonColors.Text),
         contentPadding = PaddingValues(horizontal = 14.4.dp),
     ) {
-        Image(painterResource(provider.logo), contentDescription = null, modifier = Modifier.size(24.dp))
+        Image(painterResource(Res.drawable.logo_google), contentDescription = null, modifier = Modifier.size(24.dp))
         Spacer(Modifier.width(12.dp))
         Text(
-            text = "Continue with ${provider.label}",
+            text = "Continue with Google",
             fontFamily = FontFamily(Font(Res.font.google_sans_medium, weight = FontWeight.Medium)),
             fontWeight = FontWeight.Medium,
             fontSize = 16.8.sp,
@@ -71,7 +68,7 @@ private fun SignInProviderButton(provider: SignInProvider) {
 }
 
 @Suppress("MagicNumber")
-private object SignInButtonColors {
+private object GoogleSignInButtonColors {
     val Outline = Color(0xFF747775)
     val Text = Color(0xFF1F1F1F)
 }
