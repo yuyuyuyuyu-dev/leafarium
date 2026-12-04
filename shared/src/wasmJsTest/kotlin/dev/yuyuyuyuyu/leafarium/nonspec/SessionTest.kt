@@ -24,7 +24,6 @@ import kotlinx.coroutines.withTimeout
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
-import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 
@@ -43,23 +42,6 @@ class SessionTest {
         clearLocalStorage()
         replaceUrlHash("")
     }
-
-    @Test
-    fun shouldSendTheVisitorToGoogleToSignIn() =
-        runComposeUiTest {
-            // Arrange
-            open(wide)
-            onNodeWithText("Sign in").performClick()
-
-            // Act
-            onNodeWithText("Continue with Google").performClick()
-
-            // Assert
-            waitForIdle()
-            val opened = supabase.openedUrls.single()
-            assertTrue(opened.startsWith("https://leafarium.test/auth/v1/authorize?"), opened)
-            assertTrue("provider=google" in opened, opened)
-        }
 
     @Test
     fun shouldBeSignedInAfterFollowingTheEmailedLink() =

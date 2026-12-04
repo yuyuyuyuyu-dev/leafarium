@@ -22,7 +22,6 @@ fun SignUpScreen(
         },
     ) {
         AuthHeading(title = "Create your account", description = AnnotatedString("Grow your Tree and post your first Leaf."))
-        SignInProviders(emailDividerText = "or sign up with email", myAccount = myAccount)
         EmailLinkForm(
             sendText = "Create account",
             myAccount = myAccount,

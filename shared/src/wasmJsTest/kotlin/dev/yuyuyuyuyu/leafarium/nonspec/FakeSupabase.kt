@@ -1,9 +1,7 @@
 package dev.yuyuyuyuyu.leafarium.nonspec
 
 import io.github.jan.supabase.SupabaseClient
-import io.github.jan.supabase.annotations.SupabaseExperimental
 import io.github.jan.supabase.auth.Auth
-import io.github.jan.supabase.auth.UrlLauncher
 import io.github.jan.supabase.createSupabaseClient
 import io.github.jan.supabase.postgrest.Postgrest
 import io.ktor.client.engine.mock.MockEngine
@@ -28,20 +26,16 @@ import kotlinx.serialization.json.putJsonArray
 import kotlinx.serialization.json.putJsonObject
 import kotlin.time.Clock
 
-@OptIn(SupabaseExperimental::class)
 class FakeSupabase {
     val leaves = mutableListOf<String>()
     val signInLinksSentTo = mutableListOf<String>()
-    val openedUrls = mutableListOf<String>()
     var accountEmail: String? = null
     var reachable = true
 
     val client: SupabaseClient by lazy {
         createSupabaseClient("https://leafarium.test", "fake-publishable-key") {
             httpEngine = MockEngine { request -> handle(request) }
-            install(Auth) {
-                urlLauncher = UrlLauncher { _, url -> openedUrls.add(url) }
-            }
+            install(Auth)
             install(Postgrest)
         }
     }
