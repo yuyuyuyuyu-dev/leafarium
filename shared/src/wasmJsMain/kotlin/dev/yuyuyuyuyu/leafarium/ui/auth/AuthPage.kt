@@ -96,8 +96,9 @@ fun AuthPrimaryButton(
     text: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    enabled: Boolean = true,
 ) {
-    Button(onClick = onClick, modifier = modifier.fillMaxWidth().height(52.dp)) {
+    Button(onClick = onClick, modifier = modifier.fillMaxWidth().height(52.dp), enabled = enabled) {
         Text(text, fontSize = 16.sp)
     }
 }
@@ -107,10 +108,12 @@ fun AuthSecondaryButton(
     text: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    enabled: Boolean = true,
 ) {
     OutlinedButton(
         onClick = onClick,
         modifier = modifier.fillMaxWidth().height(52.dp),
+        enabled = enabled,
         border = BorderStroke(1.dp, LeafariumColors.Outline),
         colors = ButtonDefaults.outlinedButtonColors(contentColor = LeafariumColors.PrimaryDeep),
     ) {

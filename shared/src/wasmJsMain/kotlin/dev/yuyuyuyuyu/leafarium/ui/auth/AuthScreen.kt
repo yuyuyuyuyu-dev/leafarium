@@ -8,8 +8,4 @@ sealed interface AuthScreen {
     data class CheckEmail(
         val email: String,
     ) : AuthScreen
-
-    data object ForgotPassword : AuthScreen
-
-    data object NewPassword : AuthScreen
 }

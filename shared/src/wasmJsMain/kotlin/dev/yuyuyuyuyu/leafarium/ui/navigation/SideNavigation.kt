@@ -20,6 +20,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Login
+import androidx.compose.material.icons.automirrored.rounded.Logout
 import androidx.compose.material.icons.rounded.Eco
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -28,6 +29,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -37,9 +39,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
+import dev.yuyuyuyuyu.leafarium.data.MyAccount
 import dev.yuyuyuyuyu.leafarium.sample.SampleForest
 import dev.yuyuyuyuyu.leafarium.theme.LeafariumColors
 import dev.yuyuyuyuyu.leafarium.ui.tree.Avatar
+import kotlinx.coroutines.launch
 import leafarium.shared.generated.resources.Res
 import leafarium.shared.generated.resources.leaf_icon
 import org.jetbrains.compose.resources.painterResource
@@ -48,8 +52,11 @@ import org.jetbrains.compose.resources.painterResource
 fun SideNavigation(
     selected: Destination?,
     navigator: Navigator,
+    myAccount: MyAccount,
     modifier: Modifier = Modifier,
 ) {
+    val signedIn = myAccount.email != null
+    val scope = rememberCoroutineScope()
     Column(
         modifier = modifier.verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 24.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp),
@@ -68,13 +75,17 @@ fun SideNavigation(
             Text("New Leaf", fontSize = 16.sp)
         }
         OutlinedButton(
-            onClick = navigator.signIn,
+            onClick = { if (signedIn) scope.launch { myAccount.signOut() } else navigator.signIn() },
             modifier = Modifier.padding(top = 4.dp).fillMaxWidth().height(52.dp),
             border = BorderStroke(1.dp, LeafariumColors.Outline),
             colors = ButtonDefaults.outlinedButtonColors(contentColor = LeafariumColors.PrimaryDeep),
         ) {
-            Icon(Icons.AutoMirrored.Rounded.Login, contentDescription = null, modifier = Modifier.padding(end = 8.dp))
-            Text("Sign in", fontSize = 16.sp)
+            Icon(
+                imageVector = if (signedIn) Icons.AutoMirrored.Rounded.Logout else Icons.AutoMirrored.Rounded.Login,
+                contentDescription = null,
+                modifier = Modifier.padding(end = 8.dp),
+            )
+            Text(if (signedIn) "Sign out" else "Sign in", fontSize = 16.sp)
         }
         Spacer(Modifier.height(32.dp))
         Row(

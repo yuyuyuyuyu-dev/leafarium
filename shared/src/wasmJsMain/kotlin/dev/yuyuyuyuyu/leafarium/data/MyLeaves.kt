@@ -7,8 +7,6 @@ import dev.yuyuyuyuyu.leafarium.sample.Leaf
 import dev.yuyuyuyuyu.leafarium.sample.SampleForest
 import io.github.jan.supabase.SupabaseClient
 import io.github.jan.supabase.auth.auth
-import io.github.jan.supabase.exceptions.HttpRequestException
-import io.github.jan.supabase.exceptions.RestException
 import io.github.jan.supabase.postgrest.from
 import io.github.jan.supabase.postgrest.query.Order
 import kotlinx.datetime.LocalDateTime
@@ -64,16 +62,6 @@ class MyLeaves(
         }
         return checkNotNull(supabase.auth.currentUserOrNull()).id
     }
-
-    private suspend fun reaching(block: suspend () -> Unit): Boolean =
-        try {
-            block()
-            true
-        } catch (ignored: RestException) {
-            false
-        } catch (ignored: HttpRequestException) {
-            false
-        }
 }
 
 @Serializable
