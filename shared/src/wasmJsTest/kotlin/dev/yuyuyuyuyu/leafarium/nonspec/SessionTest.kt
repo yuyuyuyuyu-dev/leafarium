@@ -16,6 +16,7 @@ import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import dev.yuyuyuyuyu.leafarium.App
+import io.github.jan.supabase.auth.auth
 import kotlinx.browser.window
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -58,6 +59,21 @@ class SessionTest {
         }
 
     @Test
+    fun shouldBeSignedInAfterFollowingTheEmailedLinkInABrowserThatVisitedBefore() =
+        runComposeUiTest {
+            // Arrange
+            visitWithoutSigningIn()
+            followEmailedLink(email = "tree@example.com")
+
+            // Act
+            open(wide)
+
+            // Assert
+            waitUntil(hasText("Sign out"))
+            onNodeWithText("Sign in").assertDoesNotExist()
+        }
+
+    @Test
     fun shouldOfferToSignInAgainAfterSigningOut() =
         runComposeUiTest {
             // Arrange
@@ -72,6 +88,10 @@ class SessionTest {
             waitUntil(hasText("Sign in"))
             onNodeWithText("Sign out").assertDoesNotExist()
         }
+
+    private suspend fun visitWithoutSigningIn() {
+        FakeSupabase().client.auth.signInAnonymously()
+    }
 
     private fun followEmailedLink(email: String) {
         supabase.accountEmail = email
