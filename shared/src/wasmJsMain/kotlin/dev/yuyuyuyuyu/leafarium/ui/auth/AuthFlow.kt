@@ -17,12 +17,14 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import dev.yuyuyuyuyu.leafarium.data.MyAccount
 import dev.yuyuyuyuyu.leafarium.theme.LeafariumColors
 import dev.yuyuyuyuyu.leafarium.ui.navigation.Wordmark
 
 @Composable
 fun AuthFlow(
     screen: AuthScreen,
+    myAccount: MyAccount,
     onOpen: (AuthScreen) -> Unit,
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
@@ -40,11 +42,9 @@ fun AuthFlow(
         ) {
             Wordmark()
             when (screen) {
-                AuthScreen.SignIn -> SignInScreen(onOpen = onOpen)
-                AuthScreen.SignUp -> SignUpScreen(onOpen = onOpen)
-                is AuthScreen.CheckEmail -> CheckEmailScreen(email = screen.email, onOpen = onOpen)
-                AuthScreen.ForgotPassword -> ForgotPasswordScreen(onOpen = onOpen)
-                AuthScreen.NewPassword -> NewPasswordScreen()
+                AuthScreen.SignIn -> SignInScreen(myAccount = myAccount, onOpen = onOpen)
+                AuthScreen.SignUp -> SignUpScreen(myAccount = myAccount, onOpen = onOpen)
+                is AuthScreen.CheckEmail -> CheckEmailScreen(email = screen.email, myAccount = myAccount, onOpen = onOpen)
             }
         }
         IconButton(onClick = onClose, modifier = Modifier.padding(12.dp)) {

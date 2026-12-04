@@ -17,6 +17,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -24,7 +25,9 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import dev.yuyuyuyuyu.leafarium.data.MyAccount
 import dev.yuyuyuyuyu.leafarium.theme.LeafariumColors
+import kotlinx.coroutines.launch
 import leafarium.shared.generated.resources.Res
 import leafarium.shared.generated.resources.google_sans_medium
 import leafarium.shared.generated.resources.logo_google
@@ -34,10 +37,12 @@ import org.jetbrains.compose.resources.painterResource
 @Composable
 fun SignInProviders(
     emailDividerText: String,
+    myAccount: MyAccount,
     modifier: Modifier = Modifier,
 ) {
+    val scope = rememberCoroutineScope()
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(24.dp)) {
-        GoogleSignInButton()
+        GoogleSignInButton(onClick = { scope.launch { myAccount.continueWithGoogle() } })
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             HorizontalDivider(Modifier.weight(1f), color = LeafariumColors.Line)
             Text(emailDividerText, style = MaterialTheme.typography.bodySmall, fontSize = 13.sp, color = LeafariumColors.Muted)
@@ -47,9 +52,9 @@ fun SignInProviders(
 }
 
 @Composable
-private fun GoogleSignInButton() {
+private fun GoogleSignInButton(onClick: () -> Unit) {
     OutlinedButton(
-        onClick = {},
+        onClick = onClick,
         modifier = Modifier.fillMaxWidth().height(48.dp),
         border = BorderStroke(1.dp, GoogleSignInButtonColors.Outline),
         colors = ButtonDefaults.outlinedButtonColors(containerColor = Color.White, contentColor = GoogleSignInButtonColors.Text),
