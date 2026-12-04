@@ -11,17 +11,21 @@ import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performScrollTo
-import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import dev.yuyuyuyuyu.leafarium.App
+import kotlin.test.BeforeTest
 import kotlin.test.Test
 
 @OptIn(ExperimentalTestApi::class)
 class SignInScreensTest {
     private val supabase = FakeSupabase()
+
+    @BeforeTest
+    fun forgetSession() {
+        clearLocalStorage()
+    }
 
     @Test
     fun shouldOpenTheSignInScreenFromTheSideNavigation() =
@@ -34,24 +38,7 @@ class SignInScreensTest {
 
             // Assert
             onNode(isHeading() and hasText("Sign in")).assertIsDisplayed()
-            onNodeWithText("Continue with Google").assertIsDisplayed()
-        }
-
-    @Test
-    fun shouldShowTheEmailToConfirmAfterCreatingAnAccount() =
-        runComposeUiTest {
-            // Arrange
-            open(compact)
-            onNodeWithText("Sign in").performClick()
-            onNodeWithText("Create an account").performScrollTo().performClick()
-
-            // Act
-            onNodeWithContentDescription("Email").performTextInput("tree@example.com")
-            onNodeWithText("Create account").performScrollTo().performClick()
-
-            // Assert
-            onNode(isHeading() and hasText("Check your email")).assertIsDisplayed()
-            onNodeWithText("tree@example.com", substring = true).assertIsDisplayed()
+            onNodeWithText("Email me a sign-in link").assertIsDisplayed()
         }
 
     @Test
@@ -81,3 +68,6 @@ class SignInScreensTest {
         val compact = DpSize(400.dp, 768.dp)
     }
 }
+
+@OptIn(ExperimentalWasmJsInterop::class)
+private fun clearLocalStorage(): Unit = js("localStorage.clear()")

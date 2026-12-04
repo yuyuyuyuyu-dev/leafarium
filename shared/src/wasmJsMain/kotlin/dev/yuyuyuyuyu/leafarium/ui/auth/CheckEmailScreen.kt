@@ -14,6 +14,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -27,15 +28,19 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import dev.yuyuyuyuyu.leafarium.data.MyAccount
 import dev.yuyuyuyuyu.leafarium.theme.LeafariumColors
+import kotlinx.coroutines.launch
 
 @Composable
 fun CheckEmailScreen(
     email: String,
+    myAccount: MyAccount,
     onOpen: (AuthScreen) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    var resent by remember { mutableStateOf(false) }
+    var resending by remember { mutableStateOf(Resending.NotYet) }
+    val scope = rememberCoroutineScope()
     AuthPage(
         modifier = modifier,
         cardAlignment = Alignment.CenterHorizontally,
@@ -46,11 +51,11 @@ fun CheckEmailScreen(
             title = "Check your email",
             description =
                 buildAnnotatedString {
-                    append("We sent a confirmation link to ")
+                    append("We sent a link to ")
                     withStyle(SpanStyle(color = LeafariumColors.Ink, fontWeight = FontWeight.SemiBold)) {
-                        append(email.ifBlank { "your email" })
+                        append(email)
                     }
-                    append(". Open it to finish creating your account.")
+                    append(". Open it to continue to Leafarium.")
                 },
             textAlign = TextAlign.Center,
         )
@@ -59,9 +64,21 @@ fun CheckEmailScreen(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            AuthSecondaryButton(text = "Resend email", onClick = { resent = true })
-            if (resent) {
-                ResentNotice()
+            AuthSecondaryButton(
+                text = "Resend email",
+                enabled = resending != Resending.InProgress,
+                onClick = {
+                    resending = Resending.InProgress
+                    scope.launch {
+                        val sent = myAccount.emailSignInLink(to = email)
+                        resending = if (sent) Resending.Sent else Resending.Failed
+                    }
+                },
+            )
+            when (resending) {
+                Resending.Sent -> ResentNotice()
+                Resending.Failed -> FieldError(text = "The link could not be sent. Wait a minute and try again.")
+                Resending.NotYet, Resending.InProgress -> Unit
             }
             Text(
                 text = "Can’t find it? Look in your spam folder.",
@@ -72,6 +89,13 @@ fun CheckEmailScreen(
             )
         }
     }
+}
+
+private enum class Resending {
+    NotYet,
+    InProgress,
+    Sent,
+    Failed,
 }
 
 @Composable

@@ -28,14 +28,17 @@ import kotlin.time.Clock
 
 class FakeSupabase {
     val leaves = mutableListOf<String>()
+    val signInLinksSentTo = mutableListOf<String>()
+    var accountEmail: String? = null
     var reachable = true
 
-    val client: SupabaseClient =
+    val client: SupabaseClient by lazy {
         createSupabaseClient("https://leafarium.test", "fake-publishable-key") {
             httpEngine = MockEngine { request -> handle(request) }
             install(Auth)
             install(Postgrest)
         }
+    }
 
     private val rows = mutableListOf<JsonObject>()
 
@@ -47,35 +50,63 @@ class FakeSupabase {
     private fun MockRequestHandleScope.handle(request: HttpRequestData): HttpResponseData {
         val path = request.url.encodedPath
         return when {
-            !reachable -> {
-                json(HttpStatusCode.ServiceUnavailable, buildJsonObject { put("message", "Supabase is unreachable") })
-            }
+            !reachable -> json(HttpStatusCode.ServiceUnavailable, buildJsonObject { put("message", "Supabase is unreachable") })
+            path.startsWith("/auth/v1/") -> handleAuth(request, path.removePrefix("/auth/v1/"))
+            path == "/rest/v1/leaves" -> handleLeaves(request)
+            else -> notFound(path)
+        }
+    }
 
-            path == "/auth/v1/signup" && request.method == HttpMethod.Post -> {
+    private fun MockRequestHandleScope.handleAuth(
+        request: HttpRequestData,
+        endpoint: String,
+    ): HttpResponseData =
+        when (request.method to endpoint) {
+            HttpMethod.Post to "signup" -> {
                 json(HttpStatusCode.OK, session())
             }
 
-            path == "/rest/v1/leaves" && request.method == HttpMethod.Get -> {
+            HttpMethod.Post to "otp" -> {
+                signInLinksSentTo.add(jsonBody(request).getValue("email").jsonPrimitive.content)
+                json(HttpStatusCode.OK, buildJsonObject {})
+            }
+
+            HttpMethod.Get to "user" -> {
+                json(HttpStatusCode.OK, account(checkNotNull(accountEmail)))
+            }
+
+            HttpMethod.Post to "logout" -> {
+                respond(content = "", status = HttpStatusCode.NoContent)
+            }
+
+            else -> {
+                notFound(request.url.encodedPath)
+            }
+        }
+
+    private fun MockRequestHandleScope.handleLeaves(request: HttpRequestData): HttpResponseData =
+        when (request.method) {
+            HttpMethod.Get -> {
                 json(HttpStatusCode.OK, JsonArray(rows))
             }
 
-            path == "/rest/v1/leaves" && request.method == HttpMethod.Post -> {
-                val body = newLeafBody(request)
-                grow(body)
+            HttpMethod.Post -> {
+                grow(jsonBody(request).getValue("body").jsonPrimitive.content)
                 json(HttpStatusCode.Created, JsonArray(listOf(rows.first())))
             }
 
             else -> {
-                json(HttpStatusCode.NotFound, buildJsonObject { put("message", "No route for $path") })
+                notFound(request.url.encodedPath)
             }
         }
-    }
 
-    private fun newLeafBody(request: HttpRequestData): String {
+    private fun MockRequestHandleScope.notFound(path: String): HttpResponseData =
+        json(HttpStatusCode.NotFound, buildJsonObject { put("message", "No route for $path") })
+
+    private fun jsonBody(request: HttpRequestData): JsonObject {
         val text = (request.body as OutgoingContent.ByteArrayContent).bytes().decodeToString()
         val element = Json.parseToJsonElement(text)
-        val leaf = if (element is JsonArray) element.first().jsonObject else element.jsonObject
-        return leaf.getValue("body").jsonPrimitive.content
+        return if (element is JsonArray) element.first().jsonObject else element.jsonObject
     }
 
     private fun row(body: String): JsonObject =
@@ -109,6 +140,18 @@ class FakeSupabase {
             }
         }
 
+    private fun account(email: String): JsonObject =
+        buildJsonObject {
+            put("id", ACCOUNT_ID)
+            put("aud", "authenticated")
+            put("role", "authenticated")
+            put("email", email)
+            put("is_anonymous", false)
+            putJsonObject("app_metadata") {}
+            putJsonObject("user_metadata") {}
+            putJsonArray("identities") {}
+        }
+
     private fun MockRequestHandleScope.json(
         status: HttpStatusCode,
         body: JsonElement,
@@ -121,6 +164,7 @@ class FakeSupabase {
 
     private companion object {
         const val TREE_ID = "11111111-1111-1111-1111-111111111111"
+        const val ACCOUNT_ID = "22222222-2222-2222-2222-222222222222"
         const val SESSION_SECONDS = 3600
     }
 }
