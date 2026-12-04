@@ -5,7 +5,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import io.github.jan.supabase.SupabaseClient
 import io.github.jan.supabase.auth.auth
-import io.github.jan.supabase.auth.providers.Google
 import io.github.jan.supabase.auth.providers.builtin.OTP
 import io.github.jan.supabase.auth.status.SessionStatus
 import kotlinx.browser.window
@@ -27,10 +26,6 @@ class MyAccount(
         reaching {
             supabase.auth.signInWith(OTP, redirectUrl = thisPage()) { this.email = to }
         }
-
-    suspend fun continueWithGoogle() {
-        supabase.auth.signInWith(Google, redirectUrl = thisPage())
-    }
 
     suspend fun signOut() {
         reaching { supabase.auth.signOut() }

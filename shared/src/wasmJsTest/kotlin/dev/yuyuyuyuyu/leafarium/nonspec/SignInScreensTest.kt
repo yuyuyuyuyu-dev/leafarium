@@ -38,7 +38,7 @@ class SignInScreensTest {
 
             // Assert
             onNode(isHeading() and hasText("Sign in")).assertIsDisplayed()
-            onNodeWithText("Continue with Google").assertIsDisplayed()
+            onNodeWithText("Email me a sign-in link").assertIsDisplayed()
         }
 
     @Test
