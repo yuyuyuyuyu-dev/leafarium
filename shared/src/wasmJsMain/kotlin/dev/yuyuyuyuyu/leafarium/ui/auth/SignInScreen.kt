@@ -22,7 +22,6 @@ fun SignInScreen(
         },
     ) {
         AuthHeading(title = "Sign in", description = AnnotatedString("Welcome back to the forest."))
-        SignInProviders(emailDividerText = "or sign in with email", myAccount = myAccount)
         EmailLinkForm(
             sendText = "Email me a sign-in link",
             myAccount = myAccount,
