@@ -14,15 +14,8 @@ fun SignInScreen(
     AuthPage(modifier = modifier) {
         AuthHeading(
             title = "Sign in",
-            description =
-                AnnotatedString(
-                    "Enter your email and we’ll send you a link. No password needed. If you’re new, the link creates your account.",
-                ),
+            description = AnnotatedString("Enter your email. No password needed. If you’re new, you’ll create an account next."),
         )
-        EmailLinkForm(
-            sendText = "Email me a sign-in link",
-            myAccount = myAccount,
-            onSent = { email -> onOpen(AuthScreen.CheckEmail(email = email)) },
-        )
+        EmailLinkForm(myAccount = myAccount, onOpen = onOpen)
     }
 }

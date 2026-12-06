@@ -12,11 +12,14 @@ import io.github.jan.supabase.auth.providers.builtin.OTP
 import io.github.jan.supabase.auth.status.SessionSource
 import io.github.jan.supabase.auth.status.SessionStatus
 import io.github.jan.supabase.exceptions.HttpRequestException
+import io.github.jan.supabase.exceptions.RestException
 import io.github.jan.supabase.postgrest.exception.PostgrestRestException
 import io.github.jan.supabase.postgrest.from
+import io.github.jan.supabase.postgrest.postgrest
+import io.github.jan.supabase.postgrest.rpc
 import kotlinx.browser.window
 import kotlinx.coroutines.flow.collectLatest
-import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.distinctUntilChangedBy
 import kotlinx.coroutines.flow.map
 import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.TimeZone
@@ -26,6 +29,7 @@ import kotlinx.datetime.format.char
 import kotlinx.datetime.toLocalDateTime
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import org.w3c.dom.url.URL
 import kotlin.time.Instant
 
 class MyAccount(
@@ -43,19 +47,53 @@ class MyAccount(
     val me: Tree
         get() = profile ?: guest
 
+    private var treeChosenInLink: ChosenTree? = null
+
     suspend fun followSession() {
+        treeChosenInLink = takeTreeChosenInLink()
         supabase.auth.awaitInitialization()
         takeSessionFromFollowedLink()
         supabase.auth.sessionStatus
-            .map { status -> (status as? SessionStatus.Authenticated)?.session?.user }
-            .map { user -> user?.takeUnless { it.isAnonymous == true }?.let { Account(id = it.id, email = it.email) } }
-            .distinctUntilChanged()
+            .map { status -> status.signedInAccount() }
+            .distinctUntilChangedBy { account -> account?.id to account?.email }
             .collectLatest { account -> follow(account) }
     }
 
-    suspend fun emailSignInLink(to: String): Boolean =
-        reaching {
-            supabase.auth.signInWith(OTP, redirectUrl = thisPage()) { this.email = to }
+    suspend fun emailSignInLink(to: String): SignInLink =
+        try {
+            if (!accountExists(email = to)) {
+                SignInLink.NoAccount
+            } else {
+                supabase.auth.signInWith(OTP, redirectUrl = thisPage()) {
+                    email = to
+                    createUser = false
+                }
+                SignInLink.Sent
+            }
+        } catch (ignored: RestException) {
+            SignInLink.Failed
+        } catch (ignored: HttpRequestException) {
+            SignInLink.Failed
+        }
+
+    suspend fun emailSignUpLink(
+        to: String,
+        tree: ChosenTree,
+    ): SignUpLink =
+        try {
+            if (!handleIsFree(handle = tree.handle)) {
+                SignUpLink.HandleTaken
+            } else {
+                supabase.auth.signInWith(OTP, redirectUrl = thisPage(choosing = tree)) {
+                    email = to
+                    createUser = true
+                }
+                SignUpLink.Sent
+            }
+        } catch (ignored: RestException) {
+            SignUpLink.Failed
+        } catch (ignored: HttpRequestException) {
+            SignUpLink.Failed
         }
 
     suspend fun createProfile(
@@ -86,6 +124,8 @@ class MyAccount(
         profile = null
         needsProfile = false
         if (account == null) return
+        val chosen = treeChosenInLink.takeIf { account.fromLink }
+        treeChosenInLink = null
         reaching {
             profile =
                 supabase
@@ -93,9 +133,18 @@ class MyAccount(
                     .select { filter { eq("id", account.id) } }
                     .decodeSingleOrNull<ProfileRow>()
                     ?.toTree()
+            if (profile == null && chosen != null) {
+                createProfile(name = chosen.name, handle = chosen.handle)
+            }
             needsProfile = profile == null
         }
     }
+
+    private suspend fun accountExists(email: String): Boolean =
+        supabase.postgrest.rpc("account_exists", EmailQuery(email = email)).decodeAs<Boolean>()
+
+    private suspend fun handleIsFree(handle: String): Boolean =
+        supabase.postgrest.rpc("handle_is_free", HandleQuery(handle = handle)).decodeAs<Boolean>()
 
     private suspend fun takeSessionFromFollowedLink() {
         val link = window.location.href
@@ -109,6 +158,23 @@ class MyAccount(
     }
 }
 
+data class ChosenTree(
+    val name: String,
+    val handle: String,
+)
+
+enum class SignInLink {
+    Sent,
+    NoAccount,
+    Failed,
+}
+
+enum class SignUpLink {
+    Sent,
+    HandleTaken,
+    Failed,
+}
+
 enum class ProfileCreation {
     Created,
     HandleTaken,
@@ -117,9 +183,29 @@ enum class ProfileCreation {
 
 private const val UNIQUE_VIOLATION = "23505"
 
+private const val CHOSEN_NAME = "name"
+private const val CHOSEN_HANDLE = "handle"
+
 private data class Account(
     val id: String,
     val email: String?,
+    val fromLink: Boolean,
+)
+
+private fun SessionStatus.signedInAccount(): Account? {
+    val signedIn = this as? SessionStatus.Authenticated
+    val user = signedIn?.session?.user?.takeUnless { it.isAnonymous == true }
+    return user?.let { Account(id = it.id, email = it.email, fromLink = signedIn.source is SessionSource.External) }
+}
+
+@Serializable
+private data class EmailQuery(
+    val email: String,
+)
+
+@Serializable
+private data class HandleQuery(
+    val handle: String,
 )
 
 @Serializable
@@ -178,4 +264,22 @@ private val plantedInFormat =
         year()
     }
 
-private fun thisPage(): String = window.location.origin + window.location.pathname
+private fun thisPage(choosing: ChosenTree? = null): String {
+    val page = URL(window.location.origin + window.location.pathname)
+    if (choosing != null) {
+        page.searchParams.set(CHOSEN_NAME, choosing.name)
+        page.searchParams.set(CHOSEN_HANDLE, choosing.handle)
+    }
+    return page.href
+}
+
+private fun takeTreeChosenInLink(): ChosenTree? {
+    val page = URL(window.location.href)
+    val name = page.searchParams.get(CHOSEN_NAME)
+    val handle = page.searchParams.get(CHOSEN_HANDLE)
+    if (name == null && handle == null) return null
+    page.searchParams.delete(CHOSEN_NAME)
+    page.searchParams.delete(CHOSEN_HANDLE)
+    window.history.replaceState(null, "", page.pathname + page.search + page.hash)
+    return if (name != null && handle != null) ChosenTree(name = name, handle = handle) else null
+}

@@ -37,6 +37,7 @@ class SignInLinkTest {
     @BeforeTest
     fun forgetSession() {
         clearLocalStorage()
+        supabase.accounts.add("tree@example.com")
     }
 
     @Test
@@ -48,7 +49,7 @@ class SignInLinkTest {
             onNodeWithContentDescription("Email").performTextInput("tree@example.com")
 
             // Act
-            onNodeWithText("Email me a sign-in link").performScrollTo().performClick()
+            onNodeWithText("Continue").performScrollTo().performClick()
 
             // Assert
             waitUntil(isHeading() and hasText("Check your email"))
@@ -63,7 +64,7 @@ class SignInLinkTest {
             open(wide)
             onNodeWithText("Sign in").performClick()
             onNodeWithContentDescription("Email").performTextInput("tree@example.com")
-            onNodeWithText("Email me a sign-in link").performScrollTo().performClick()
+            onNodeWithText("Continue").performScrollTo().performClick()
             waitUntil(isHeading() and hasText("Check your email"))
 
             // Act
@@ -84,7 +85,7 @@ class SignInLinkTest {
             supabase.reachable = false
 
             // Act
-            onNodeWithText("Email me a sign-in link").performScrollTo().performClick()
+            onNodeWithText("Continue").performScrollTo().performClick()
 
             // Assert
             waitUntil(hasText("The link could not be sent. Wait a minute and try again."))
@@ -99,7 +100,7 @@ class SignInLinkTest {
             onNodeWithText("Sign in").performClick()
 
             // Act
-            onNodeWithText("Email me a sign-in link").performScrollTo().performClick()
+            onNodeWithText("Continue").performScrollTo().performClick()
 
             // Assert
             waitUntil(hasText("Enter your email address."))

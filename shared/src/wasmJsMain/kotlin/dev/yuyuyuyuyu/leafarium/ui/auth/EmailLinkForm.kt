@@ -12,13 +12,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import dev.yuyuyuyuyu.leafarium.data.MyAccount
+import dev.yuyuyuyuyu.leafarium.data.SignInLink
 import kotlinx.coroutines.launch
 
 @Composable
 fun EmailLinkForm(
-    sendText: String,
     myAccount: MyAccount,
-    onSent: (email: String) -> Unit,
+    onOpen: (AuthScreen) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val email = rememberTextFieldState()
@@ -33,13 +33,12 @@ fun EmailLinkForm(
             failure = null
             sending = true
             scope.launch {
-                val sent = myAccount.emailSignInLink(to = address)
-                sending = false
-                if (sent) {
-                    onSent(address)
-                } else {
-                    failure = "The link could not be sent. Wait a minute and try again."
+                when (myAccount.emailSignInLink(to = address)) {
+                    SignInLink.Sent -> onOpen(AuthScreen.CheckEmail(email = address))
+                    SignInLink.NoAccount -> onOpen(AuthScreen.CreateAccount(email = address))
+                    SignInLink.Failed -> failure = "The link could not be sent. Wait a minute and try again."
                 }
+                sending = false
             }
         }
     }
@@ -55,6 +54,6 @@ fun EmailLinkForm(
         ) {
             AuthInput(kind = AuthInputKind.Email, state = email, onSubmit = send, isError = failure != null)
         }
-        AuthPrimaryButton(text = sendText, onClick = send, enabled = !sending)
+        AuthPrimaryButton(text = "Continue", onClick = send, enabled = !sending)
     }
 }

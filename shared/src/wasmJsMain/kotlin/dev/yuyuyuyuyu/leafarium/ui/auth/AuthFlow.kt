@@ -47,9 +47,21 @@ fun AuthFlow(
         ) {
             Wordmark()
             when (screen) {
-                AuthScreen.SignIn -> SignInScreen(myAccount = myAccount, onOpen = onOpen)
-                is AuthScreen.CheckEmail -> CheckEmailScreen(email = screen.email, myAccount = myAccount, onOpen = onOpen)
-                AuthScreen.CreateProfile -> CreateProfileScreen(myAccount = myAccount)
+                AuthScreen.SignIn -> {
+                    SignInScreen(myAccount = myAccount, onOpen = onOpen)
+                }
+
+                is AuthScreen.CreateAccount -> {
+                    CreateAccountScreen(email = screen.email, myAccount = myAccount, onOpen = onOpen)
+                }
+
+                is AuthScreen.CheckEmail -> {
+                    CheckEmailScreen(email = screen.email, chosenTree = screen.chosenTree, myAccount = myAccount, onOpen = onOpen)
+                }
+
+                AuthScreen.CreateProfile -> {
+                    CreateProfileScreen(myAccount = myAccount)
+                }
             }
         }
         if (screen == AuthScreen.CreateProfile) {
