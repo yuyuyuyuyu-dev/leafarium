@@ -20,7 +20,6 @@ fun EmailLinkForm(
     myAccount: MyAccount,
     onSent: (email: String) -> Unit,
     modifier: Modifier = Modifier,
-    hint: String? = null,
 ) {
     val email = rememberTextFieldState()
     var sending by remember { mutableStateOf(false) }
@@ -49,9 +48,8 @@ fun EmailLinkForm(
             label = "Email",
             supportingText = {
                 val shownFailure = failure
-                when {
-                    shownFailure != null -> FieldError(text = shownFailure)
-                    hint != null -> FieldHint(text = hint)
+                if (shownFailure != null) {
+                    FieldError(text = shownFailure)
                 }
             },
         ) {

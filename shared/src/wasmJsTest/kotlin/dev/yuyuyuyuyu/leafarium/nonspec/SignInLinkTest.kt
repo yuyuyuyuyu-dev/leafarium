@@ -57,24 +57,6 @@ class SignInLinkTest {
         }
 
     @Test
-    fun shouldEmailALinkToCreateAnAccount() =
-        runComposeUiTest {
-            // Arrange
-            open(compact)
-            onNodeWithText("Sign in").performClick()
-            onNodeWithText("Create an account").performScrollTo().performClick()
-            onNodeWithContentDescription("Email").performTextInput("sapling@example.com")
-
-            // Act
-            onNodeWithText("Create account").performScrollTo().performClick()
-
-            // Assert
-            waitUntil(isHeading() and hasText("Check your email"))
-            onNodeWithText("sapling@example.com", substring = true).assertIsDisplayed()
-            assertEquals(listOf("sapling@example.com"), supabase.signInLinksSentTo)
-        }
-
-    @Test
     fun shouldEmailTheLinkAgainWhenAsked() =
         runComposeUiTest {
             // Arrange
@@ -113,7 +95,7 @@ class SignInLinkTest {
     fun shouldAskForAnEmailBeforeSendingALink() =
         runComposeUiTest {
             // Arrange
-            open(wide)
+            open(compact)
             onNodeWithText("Sign in").performClick()
 
             // Act

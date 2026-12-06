@@ -11,17 +11,14 @@ fun SignInScreen(
     onOpen: (AuthScreen) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    AuthPage(
-        modifier = modifier,
-        footer = {
-            AuthFooter(
-                question = "New to Leafarium?",
-                action = "Create an account",
-                onAction = { onOpen(AuthScreen.SignUp) },
-            )
-        },
-    ) {
-        AuthHeading(title = "Sign in", description = AnnotatedString("Welcome back to the forest."))
+    AuthPage(modifier = modifier) {
+        AuthHeading(
+            title = "Sign in",
+            description =
+                AnnotatedString(
+                    "Enter your email and we’ll send you a link. No password needed. If you’re new, the link creates your account.",
+                ),
+        )
         EmailLinkForm(
             sendText = "Email me a sign-in link",
             myAccount = myAccount,

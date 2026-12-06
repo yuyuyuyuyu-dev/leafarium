@@ -65,7 +65,6 @@ class SignInScreensTest {
 
     private companion object {
         val wide = DpSize(1024.dp, 768.dp)
-        val compact = DpSize(400.dp, 768.dp)
     }
 }
 
