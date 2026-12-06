@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -126,15 +125,9 @@ fun AuthFooter(
     action: String,
     onAction: () -> Unit,
     modifier: Modifier = Modifier,
-    question: String? = null,
 ) {
-    FlowRow(modifier, itemVerticalAlignment = Alignment.CenterVertically) {
-        if (question != null) {
-            Text(question, style = MaterialTheme.typography.bodyMedium, color = LeafariumColors.Subtle)
-        }
-        TextButton(onClick = onAction) {
-            Text(action, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
-        }
+    TextButton(onClick = onAction, modifier = modifier) {
+        Text(action, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
     }
 }
 

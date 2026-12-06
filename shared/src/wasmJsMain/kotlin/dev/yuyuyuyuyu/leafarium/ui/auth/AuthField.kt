@@ -92,14 +92,6 @@ fun AuthEmailInput(
 }
 
 @Composable
-fun FieldHint(
-    text: String,
-    modifier: Modifier = Modifier,
-) {
-    Text(text, style = MaterialTheme.typography.bodySmall, fontSize = 13.sp, color = LeafariumColors.Muted, modifier = modifier)
-}
-
-@Composable
 fun FieldError(
     text: String,
     modifier: Modifier = Modifier,

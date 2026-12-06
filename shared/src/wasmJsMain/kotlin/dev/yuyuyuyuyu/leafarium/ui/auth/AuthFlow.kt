@@ -43,7 +43,6 @@ fun AuthFlow(
             Wordmark()
             when (screen) {
                 AuthScreen.SignIn -> SignInScreen(myAccount = myAccount, onOpen = onOpen)
-                AuthScreen.SignUp -> SignUpScreen(myAccount = myAccount, onOpen = onOpen)
                 is AuthScreen.CheckEmail -> CheckEmailScreen(email = screen.email, myAccount = myAccount, onOpen = onOpen)
             }
         }

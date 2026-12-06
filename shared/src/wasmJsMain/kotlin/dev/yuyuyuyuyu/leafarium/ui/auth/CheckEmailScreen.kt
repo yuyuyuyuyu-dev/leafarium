@@ -44,7 +44,7 @@ fun CheckEmailScreen(
     AuthPage(
         modifier = modifier,
         cardAlignment = Alignment.CenterHorizontally,
-        footer = { AuthFooter(action = "Back to sign in", onAction = { onOpen(AuthScreen.SignIn) }) },
+        footer = { AuthFooter(action = "Use a different email", onAction = { onOpen(AuthScreen.SignIn) }) },
     ) {
         MailBadge()
         AuthHeading(
