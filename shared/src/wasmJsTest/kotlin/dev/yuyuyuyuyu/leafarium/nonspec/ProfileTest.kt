@@ -46,7 +46,7 @@ class ProfileTest {
     }
 
     @Test
-    fun shouldAskForANameAndHandleAfterFollowingTheEmailedLinkForTheFirstTime() =
+    fun shouldAskForANameAndHandleWhenTheAccountHasNoTreeYet() =
         runComposeUiTest {
             // Arrange
             followEmailedLink(email = "arisu@example.com")

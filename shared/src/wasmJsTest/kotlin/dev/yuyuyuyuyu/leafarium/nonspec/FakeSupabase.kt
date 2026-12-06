@@ -18,6 +18,8 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.boolean
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -28,7 +30,9 @@ import kotlin.time.Clock
 
 class FakeSupabase {
     val leaves = mutableListOf<String>()
+    val accounts = mutableSetOf<String>()
     val signInLinksSentTo = mutableListOf<String>()
+    val signUpLinksSentTo = mutableListOf<String>()
     var accountEmail: String? = null
     var reachable = true
 
@@ -66,6 +70,7 @@ class FakeSupabase {
             path.startsWith("/auth/v1/") -> handleAuth(request, path.removePrefix("/auth/v1/"))
             path == "/rest/v1/leaves" -> handleLeaves(request)
             path == "/rest/v1/profiles" -> with(profiles) { respondTo(request) }
+            path.startsWith("/rest/v1/rpc/") -> handleRpc(request, path.removePrefix("/rest/v1/rpc/"))
             else -> notFound(path)
         }
     }
@@ -80,7 +85,9 @@ class FakeSupabase {
             }
 
             HttpMethod.Post to "otp" -> {
-                signInLinksSentTo.add(jsonBody(request).getValue("email").jsonPrimitive.content)
+                val asked = jsonBody(request)
+                val linksSentTo = if (asked["create_user"]?.jsonPrimitive?.boolean == true) signUpLinksSentTo else signInLinksSentTo
+                linksSentTo.add(asked.getValue("email").jsonPrimitive.content)
                 json(HttpStatusCode.OK, buildJsonObject {})
             }
 
@@ -96,6 +103,18 @@ class FakeSupabase {
                 notFound(request.url.encodedPath)
             }
         }
+
+    private fun MockRequestHandleScope.handleRpc(
+        request: HttpRequestData,
+        function: String,
+    ): HttpResponseData {
+        val asked = jsonBody(request)
+        return when (function) {
+            "account_exists" -> json(HttpStatusCode.OK, JsonPrimitive(asked.getValue("email").jsonPrimitive.content in accounts))
+            "handle_is_free" -> json(HttpStatusCode.OK, JsonPrimitive(profiles.isFree(asked.getValue("handle").jsonPrimitive.content)))
+            else -> notFound(request.url.encodedPath)
+        }
+    }
 
     private fun MockRequestHandleScope.handleLeaves(request: HttpRequestData): HttpResponseData =
         when (request.method) {
@@ -181,6 +200,14 @@ private class FakeProfiles(
         profiles.add(profile(id = anotherId, name = handle, handle = handle))
     }
 
+    fun isFree(handle: String): Boolean =
+        profiles.none {
+            it
+                .getValue("handle")
+                .jsonPrimitive.content
+                .equals(handle, ignoreCase = true)
+        }
+
     fun MockRequestHandleScope.respondTo(request: HttpRequestData): HttpResponseData =
         when (request.method) {
             HttpMethod.Get -> {
@@ -199,14 +226,7 @@ private class FakeProfiles(
 
     private fun MockRequestHandleScope.plant(asked: JsonObject): HttpResponseData {
         val handle = asked.getValue("handle").jsonPrimitive.content
-        val taken =
-            profiles.any {
-                it
-                    .getValue("handle")
-                    .jsonPrimitive.content
-                    .equals(handle, ignoreCase = true)
-            }
-        if (taken) {
+        if (!isFree(handle)) {
             return json(
                 HttpStatusCode.Conflict,
                 buildJsonObject {
