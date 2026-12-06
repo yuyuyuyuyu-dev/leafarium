@@ -22,7 +22,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import dev.yuyuyuyuyu.leafarium.data.MyAccount
 import dev.yuyuyuyuyu.leafarium.data.MyLeaves
-import dev.yuyuyuyuyu.leafarium.sample.SampleForest
 import dev.yuyuyuyuyu.leafarium.theme.LeafariumColors
 import dev.yuyuyuyuyu.leafarium.theme.LeafariumTheme
 import dev.yuyuyuyuyu.leafarium.ui.auth.AuthFlow
@@ -46,9 +45,9 @@ import io.github.jan.supabase.SupabaseClient
 fun App(supabase: SupabaseClient) {
     LeafariumTheme {
         val myAccount = remember(supabase) { MyAccount(supabase) }
-        val myLeaves = remember(supabase) { MyLeaves(supabase) }
+        val myLeaves = remember(supabase, myAccount) { MyLeaves(supabase = supabase, myAccount = myAccount) }
         LaunchedEffect(myAccount) { myAccount.followSession() }
-        LaunchedEffect(myLeaves, myAccount.email) { myLeaves.load() }
+        LaunchedEffect(myLeaves, myAccount.email, myAccount.me) { myLeaves.load() }
         var backStack by remember { mutableStateOf(listOf<Screen>(Screen.Forest)) }
         var writingLeaf by remember { mutableStateOf(false) }
         var authScreen by remember { mutableStateOf<AuthScreen?>(null) }
@@ -65,7 +64,12 @@ fun App(supabase: SupabaseClient) {
             }
         val screen = backStack.last()
         val destination = screen.destination ?: backStack.first().destination
-        val shownAuthScreen = authScreen
+        LaunchedEffect(myAccount.email) {
+            if (myAccount.email != null) {
+                authScreen = null
+            }
+        }
+        val shownAuthScreen = if (myAccount.needsProfile) AuthScreen.CreateProfile else authScreen
         if (shownAuthScreen != null) {
             AuthFlow(screen = shownAuthScreen, myAccount = myAccount, onOpen = { authScreen = it }, onClose = { authScreen = null })
         } else {
@@ -78,7 +82,7 @@ fun App(supabase: SupabaseClient) {
             }
         }
         if (writingLeaf) {
-            NewLeafDialog(onPost = myLeaves::post, onDismiss = { writingLeaf = false })
+            NewLeafDialog(me = myLeaves.tree, onPost = myLeaves::post, onDismiss = { writingLeaf = false })
         }
     }
 }
@@ -89,7 +93,7 @@ private val Destination.screen: Screen
             Destination.Forest -> Screen.Forest
             Destination.Search -> Screen.Search
             Destination.Notifications -> Screen.Notifications
-            Destination.MyTree -> Screen.TreeOf(SampleForest.me.handle)
+            Destination.MyTree -> Screen.MyTree
             Destination.Settings -> Screen.Settings
         }
 
@@ -100,7 +104,8 @@ private val Screen.destination: Destination?
             Screen.Search -> Destination.Search
             Screen.Notifications -> Destination.Notifications
             Screen.Settings -> Destination.Settings
-            is Screen.TreeOf -> if (handle == SampleForest.me.handle) Destination.MyTree else null
+            Screen.MyTree -> Destination.MyTree
+            is Screen.TreeOf -> null
             is Screen.LeafOf -> null
         }
 
@@ -157,7 +162,13 @@ private fun CompactLayout(
         bottomBar = { CompactBottomBar(destination, navigator) },
         floatingActionButton = { NewLeafButton(onClick = navigator.newLeaf) },
     ) { padding ->
-        ScreenContent(screen, navigator, myLeaves, compact = true, modifier = Modifier.padding(padding).fillMaxSize())
+        ScreenContent(
+            screen = screen,
+            navigator = navigator,
+            myLeaves = myLeaves,
+            compact = true,
+            modifier = Modifier.padding(padding).fillMaxSize(),
+        )
     }
 }
 
@@ -170,11 +181,12 @@ private fun ScreenContent(
     modifier: Modifier = Modifier,
 ) {
     when (screen) {
-        Screen.Forest -> ForestScreen(navigator, myLeaves, compact, modifier)
+        Screen.Forest -> ForestScreen(navigator = navigator, myLeaves = myLeaves, compact = compact, modifier = modifier)
         Screen.Search -> PlaceholderScreen("Search", compact, modifier)
         Screen.Notifications -> PlaceholderScreen("Notifications", compact, modifier)
         Screen.Settings -> PlaceholderScreen("Settings", compact, modifier)
-        is Screen.TreeOf -> TreeScreen(screen.handle, myLeaves, navigator, modifier)
-        is Screen.LeafOf -> LeafScreen(screen.id, myLeaves, navigator, modifier)
+        Screen.MyTree -> TreeScreen(handle = myLeaves.tree.handle, myLeaves = myLeaves, navigator = navigator, modifier = modifier)
+        is Screen.TreeOf -> TreeScreen(handle = screen.handle, myLeaves = myLeaves, navigator = navigator, modifier = modifier)
+        is Screen.LeafOf -> LeafScreen(leafId = screen.id, myLeaves = myLeaves, navigator = navigator, modifier = modifier)
     }
 }

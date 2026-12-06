@@ -28,6 +28,7 @@ import androidx.compose.ui.unit.sp
 import dev.yuyuyuyuyu.leafarium.data.MyLeaves
 import dev.yuyuyuyuyu.leafarium.sample.Leaf
 import dev.yuyuyuyuyu.leafarium.sample.SampleForest
+import dev.yuyuyuyuyu.leafarium.sample.Tree
 import dev.yuyuyuyuyu.leafarium.theme.LeafariumColors
 import dev.yuyuyuyuyu.leafarium.ui.editor.LeafTextField
 import dev.yuyuyuyuyu.leafarium.ui.leaf.LeafActions
@@ -50,8 +51,8 @@ fun LeafScreen(
         if (leaf == null) {
             item { EmptyState("This Leaf has fallen.") }
         } else {
-            item { LeafDetail(leaf, navigator) }
-            item { ReplyComposer(leaf) }
+            item { LeafDetail(leaf = leaf, mine = leaf.tree == myLeaves.tree, navigator = navigator) }
+            item { ReplyComposer(leaf = leaf, me = myLeaves.tree) }
             items(SampleForest.replies[leaf.id].orEmpty(), key = { it.id }) { reply ->
                 LeafItem(reply, navigator)
             }
@@ -62,6 +63,7 @@ fun LeafScreen(
 @Composable
 private fun LeafDetail(
     leaf: Leaf,
+    mine: Boolean,
     navigator: Navigator,
 ) {
     Column(
@@ -76,9 +78,11 @@ private fun LeafDetail(
             )
             Column(Modifier.weight(1f).clickable { navigator.openTree(leaf.tree.handle) }) {
                 Text(leaf.tree.name, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Bold)
-                Text("@${leaf.tree.handle}", style = MaterialTheme.typography.bodyMedium, color = LeafariumColors.Muted)
+                if (leaf.tree.handle.isNotEmpty()) {
+                    Text("@${leaf.tree.handle}", style = MaterialTheme.typography.bodyMedium, color = LeafariumColors.Muted)
+                }
             }
-            if (leaf.tree != SampleForest.me) {
+            if (!mine) {
                 FollowButton(initiallyFollowing = true)
             }
         }
@@ -107,16 +111,20 @@ private fun LeafStat(
 }
 
 @Composable
-private fun ReplyComposer(leaf: Leaf) {
+private fun ReplyComposer(
+    leaf: Leaf,
+    me: Tree,
+) {
     var draft by remember(leaf.id) { mutableStateOf(TextFieldValue()) }
     Column {
         Row(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 16.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Avatar(SampleForest.me, size = 40.dp)
+            Avatar(me, size = 40.dp)
             Column(Modifier.weight(1f)) {
-                Text("Replying to @${leaf.tree.handle}", style = MaterialTheme.typography.bodySmall, color = LeafariumColors.Muted)
+                val replyingTo = if (leaf.tree.handle.isEmpty()) leaf.tree.name else "@${leaf.tree.handle}"
+                Text("Replying to $replyingTo", style = MaterialTheme.typography.bodySmall, color = LeafariumColors.Muted)
                 LeafTextField(
                     value = draft,
                     onValueChange = { draft = it },

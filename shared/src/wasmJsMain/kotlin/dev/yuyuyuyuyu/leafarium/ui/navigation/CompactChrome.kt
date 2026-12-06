@@ -30,7 +30,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import dev.yuyuyuyuyu.leafarium.data.MyAccount
-import dev.yuyuyuyuyu.leafarium.sample.SampleForest
 import dev.yuyuyuyuyu.leafarium.theme.LeafariumColors
 import dev.yuyuyuyuyu.leafarium.ui.tree.Avatar
 import kotlinx.coroutines.launch
@@ -64,7 +63,10 @@ fun CompactTopBar(
             TextButton(onClick = { if (signedIn) scope.launch { myAccount.signOut() } else navigator.signIn() }) {
                 Text(if (signedIn) "Sign out" else "Sign in", fontWeight = FontWeight.SemiBold)
             }
-            Avatar(SampleForest.me, size = 32.dp)
+            val profile = myAccount.profile
+            if (profile != null) {
+                Avatar(profile, size = 32.dp)
+            }
         }
         HorizontalDivider(color = LeafariumColors.Line)
     }

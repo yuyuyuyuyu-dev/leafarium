@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.KeyboardActionHandler
 import androidx.compose.foundation.text.input.TextFieldDecorator
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.TextFieldState
@@ -59,30 +60,58 @@ fun AuthField(
     }
 }
 
+enum class AuthInputKind(
+    val description: String,
+    val placeholder: String,
+    val keyboardOptions: KeyboardOptions,
+    val prefix: String? = null,
+) {
+    Email(
+        description = "Email",
+        placeholder = "you@example.com",
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email, imeAction = ImeAction.Send),
+    ),
+    Name(
+        description = "Name",
+        placeholder = "Your name",
+        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
+    ),
+    Handle(
+        description = "Handle",
+        placeholder = "your_handle",
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii, imeAction = ImeAction.Done),
+        prefix = "@",
+    ),
+}
+
 @Composable
-fun AuthEmailInput(
+fun AuthInput(
+    kind: AuthInputKind,
     state: TextFieldState,
-    onSubmit: () -> Unit,
     modifier: Modifier = Modifier,
+    onSubmit: (() -> Unit)? = null,
     isError: Boolean = false,
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     val focused by interactionSource.collectIsFocusedAsState()
     BasicTextField(
         state = state,
-        modifier = modifier.fillMaxWidth().semantics { contentDescription = "Email" },
+        modifier = modifier.fillMaxWidth().semantics { contentDescription = kind.description },
         textStyle = inputTextStyle(),
-        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email, imeAction = ImeAction.Send),
-        onKeyboardAction = { onSubmit() },
+        keyboardOptions = kind.keyboardOptions,
+        onKeyboardAction = onSubmit?.let { submit -> KeyboardActionHandler { submit() } },
         lineLimits = TextFieldLineLimits.SingleLine,
         interactionSource = interactionSource,
         cursorBrush = SolidColor(LeafariumColors.Primary),
         decorator =
             TextFieldDecorator { innerTextField ->
                 InputFrame(focused = focused, isError = isError) {
+                    if (kind.prefix != null) {
+                        Text(kind.prefix, style = inputTextStyle(), color = LeafariumColors.Muted)
+                    }
                     Box(Modifier.weight(1f).padding(end = 14.dp)) {
                         if (state.text.isEmpty()) {
-                            Text("you@example.com", style = inputTextStyle(), color = LeafariumColors.Muted)
+                            Text(kind.placeholder, style = inputTextStyle(), color = LeafariumColors.Muted)
                         }
                         innerTextField()
                     }

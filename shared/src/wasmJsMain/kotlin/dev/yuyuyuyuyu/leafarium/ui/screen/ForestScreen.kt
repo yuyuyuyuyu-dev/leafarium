@@ -30,7 +30,7 @@ fun ForestScreen(
     LazyColumn(modifier, listState) {
         if (!compact) {
             item { ScreenHeader(title = "Forest", subtitle = "Leaves from the Trees you follow") }
-            item { ForestComposer(onPost = myLeaves::post) }
+            item { ForestComposer(me = myLeaves.tree, onPost = myLeaves::post) }
         }
         items(myLeaves.leaves + SampleForest.homeForest, key = { it.id }) { leaf ->
             LeafItem(leaf, navigator, horizontalPadding = if (compact) 16.dp else 24.dp)

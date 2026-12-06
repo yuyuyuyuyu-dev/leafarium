@@ -4,7 +4,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import dev.yuyuyuyuyu.leafarium.sample.Leaf
-import dev.yuyuyuyuyu.leafarium.sample.SampleForest
+import dev.yuyuyuyuyu.leafarium.sample.Tree
 import io.github.jan.supabase.SupabaseClient
 import io.github.jan.supabase.auth.auth
 import io.github.jan.supabase.postgrest.from
@@ -27,9 +27,13 @@ import kotlin.time.Instant
 
 class MyLeaves(
     private val supabase: SupabaseClient,
+    private val myAccount: MyAccount,
 ) {
     var leaves by mutableStateOf(emptyList<Leaf>())
         private set
+
+    val tree: Tree
+        get() = myAccount.me
 
     suspend fun load(): Boolean =
         reaching {
@@ -41,7 +45,7 @@ class MyLeaves(
                         filter { eq("tree_id", tree) }
                         order("grown_at", Order.DESCENDING)
                     }.decodeList<LeafRow>()
-                    .map { it.toLeaf(Clock.System.now()) }
+                    .map { it.toLeaf(now = Clock.System.now(), tree = myAccount.me) }
         }
 
     suspend fun post(body: String): Boolean =
@@ -52,7 +56,7 @@ class MyLeaves(
                     .from("leaves")
                     .insert(NewLeaf(body)) { select() }
                     .decodeSingle<LeafRow>()
-            leaves = listOf(grown.toLeaf(Clock.System.now())) + leaves
+            leaves = listOf(grown.toLeaf(now = Clock.System.now(), tree = myAccount.me)) + leaves
         }
 
     private suspend fun signIn(): String {
@@ -76,11 +80,14 @@ private data class LeafRow(
     @SerialName("grown_at") val grownAt: String,
 )
 
-private fun LeafRow.toLeaf(now: Instant): Leaf {
+private fun LeafRow.toLeaf(
+    now: Instant,
+    tree: Tree,
+): Leaf {
     val grown = Instant.parse(grownAt)
     return Leaf(
         id = id,
-        tree = SampleForest.me,
+        tree = tree,
         grownAgo = (now - grown).ago(),
         grownAt = grown.toLocalDateTime(TimeZone.currentSystemDefault()).format(grownAtFormat),
         body = body,
