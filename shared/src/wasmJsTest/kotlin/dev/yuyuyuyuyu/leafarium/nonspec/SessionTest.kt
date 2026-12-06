@@ -54,7 +54,8 @@ class SessionTest {
             open(wide)
 
             // Assert
-            waitUntil(hasText("Sign out"))
+            waitUntil(hasText("@tree"))
+            onNodeWithText("Sign out").assertIsDisplayed()
             onNodeWithText("Sign in").assertDoesNotExist()
         }
 
@@ -95,6 +96,7 @@ class SessionTest {
 
     private fun followEmailedLink(email: String) {
         supabase.accountEmail = email
+        supabase.plantAccountTree(name = "Tree", handle = "tree")
         replaceUrlHash(
             "#access_token=fake-account-token&expires_in=3600&refresh_token=fake-account-refresh-token" +
                 "&token_type=bearer&type=magiclink",

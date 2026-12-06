@@ -41,10 +41,22 @@ class FakeSupabase {
     }
 
     private val rows = mutableListOf<JsonObject>()
+    private val profiles = FakeProfiles(accountId = ACCOUNT_ID, anotherId = ANOTHER_ID)
 
     fun grow(body: String) {
         rows.add(0, row(body))
         leaves.add(body)
+    }
+
+    fun plantAccountTree(
+        name: String,
+        handle: String,
+    ) {
+        profiles.plantAccountTree(name = name, handle = handle)
+    }
+
+    fun plantAnotherTree(handle: String) {
+        profiles.plantAnotherTree(handle = handle)
     }
 
     private fun MockRequestHandleScope.handle(request: HttpRequestData): HttpResponseData {
@@ -53,6 +65,7 @@ class FakeSupabase {
             !reachable -> json(HttpStatusCode.ServiceUnavailable, buildJsonObject { put("message", "Supabase is unreachable") })
             path.startsWith("/auth/v1/") -> handleAuth(request, path.removePrefix("/auth/v1/"))
             path == "/rest/v1/leaves" -> handleLeaves(request)
+            path == "/rest/v1/profiles" -> with(profiles) { respondTo(request) }
             else -> notFound(path)
         }
     }
@@ -100,15 +113,6 @@ class FakeSupabase {
             }
         }
 
-    private fun MockRequestHandleScope.notFound(path: String): HttpResponseData =
-        json(HttpStatusCode.NotFound, buildJsonObject { put("message", "No route for $path") })
-
-    private fun jsonBody(request: HttpRequestData): JsonObject {
-        val text = (request.body as OutgoingContent.ByteArrayContent).bytes().decodeToString()
-        val element = Json.parseToJsonElement(text)
-        return if (element is JsonArray) element.first().jsonObject else element.jsonObject
-    }
-
     private fun row(body: String): JsonObject =
         buildJsonObject {
             put("id", "leaf-${rows.size + 1}")
@@ -152,19 +156,98 @@ class FakeSupabase {
             putJsonArray("identities") {}
         }
 
-    private fun MockRequestHandleScope.json(
-        status: HttpStatusCode,
-        body: JsonElement,
-    ): HttpResponseData =
-        respond(
-            content = body.toString(),
-            status = status,
-            headers = headersOf(HttpHeaders.ContentType, "application/json"),
-        )
-
     private companion object {
         const val TREE_ID = "11111111-1111-1111-1111-111111111111"
         const val ACCOUNT_ID = "22222222-2222-2222-2222-222222222222"
+        const val ANOTHER_ID = "33333333-3333-3333-3333-333333333333"
         const val SESSION_SECONDS = 3600
     }
 }
+
+private class FakeProfiles(
+    private val accountId: String,
+    private val anotherId: String,
+) {
+    private val profiles = mutableListOf<JsonObject>()
+
+    fun plantAccountTree(
+        name: String,
+        handle: String,
+    ) {
+        profiles.add(profile(id = accountId, name = name, handle = handle))
+    }
+
+    fun plantAnotherTree(handle: String) {
+        profiles.add(profile(id = anotherId, name = handle, handle = handle))
+    }
+
+    fun MockRequestHandleScope.respondTo(request: HttpRequestData): HttpResponseData =
+        when (request.method) {
+            HttpMethod.Get -> {
+                val id = request.url.parameters["id"]?.removePrefix("eq.")
+                json(HttpStatusCode.OK, JsonArray(profiles.filter { it.getValue("id").jsonPrimitive.content == id }))
+            }
+
+            HttpMethod.Post -> {
+                plant(jsonBody(request))
+            }
+
+            else -> {
+                notFound(request.url.encodedPath)
+            }
+        }
+
+    private fun MockRequestHandleScope.plant(asked: JsonObject): HttpResponseData {
+        val handle = asked.getValue("handle").jsonPrimitive.content
+        val taken =
+            profiles.any {
+                it
+                    .getValue("handle")
+                    .jsonPrimitive.content
+                    .equals(handle, ignoreCase = true)
+            }
+        if (taken) {
+            return json(
+                HttpStatusCode.Conflict,
+                buildJsonObject {
+                    put("code", "23505")
+                    put("message", "duplicate key value violates unique constraint \"profiles_handle_key\"")
+                },
+            )
+        }
+        val planted = profile(id = accountId, name = asked.getValue("name").jsonPrimitive.content, handle = handle)
+        profiles.add(planted)
+        return json(HttpStatusCode.Created, JsonArray(listOf(planted)))
+    }
+
+    private fun profile(
+        id: String,
+        name: String,
+        handle: String,
+    ): JsonObject =
+        buildJsonObject {
+            put("id", id)
+            put("handle", handle)
+            put("name", name)
+            put("planted_at", "2026-12-06T07:00:00+00:00")
+        }
+}
+
+private fun MockRequestHandleScope.notFound(path: String): HttpResponseData =
+    json(HttpStatusCode.NotFound, buildJsonObject { put("message", "No route for $path") })
+
+private fun jsonBody(request: HttpRequestData): JsonObject {
+    val text = (request.body as OutgoingContent.ByteArrayContent).bytes().decodeToString()
+    val element = Json.parseToJsonElement(text)
+    return if (element is JsonArray) element.first().jsonObject else element.jsonObject
+}
+
+private fun MockRequestHandleScope.json(
+    status: HttpStatusCode,
+    body: JsonElement,
+): HttpResponseData =
+    respond(
+        content = body.toString(),
+        status = status,
+        headers = headersOf(HttpHeaders.ContentType, "application/json"),
+    )

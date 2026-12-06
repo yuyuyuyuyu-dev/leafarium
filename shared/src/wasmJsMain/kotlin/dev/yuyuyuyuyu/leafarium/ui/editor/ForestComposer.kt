@@ -23,13 +23,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import dev.yuyuyuyuyu.leafarium.sample.SampleForest
+import dev.yuyuyuyuyu.leafarium.sample.Tree
 import dev.yuyuyuyuyu.leafarium.theme.LeafariumColors
 import dev.yuyuyuyuyu.leafarium.ui.tree.Avatar
 import kotlinx.coroutines.launch
 
 @Composable
 fun ForestComposer(
+    me: Tree,
     onPost: suspend (String) -> Boolean,
     modifier: Modifier = Modifier,
 ) {
@@ -43,7 +44,7 @@ fun ForestComposer(
             modifier = Modifier.padding(horizontal = 24.dp, vertical = 16.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Avatar(SampleForest.me)
+            Avatar(me)
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 ForestEditor(mode = mode, draft = draft, onDraftChange = { draft = it })
                 FlowRow(

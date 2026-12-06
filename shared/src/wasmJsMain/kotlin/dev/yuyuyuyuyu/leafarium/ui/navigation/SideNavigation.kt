@@ -40,7 +40,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import dev.yuyuyuyuyu.leafarium.data.MyAccount
-import dev.yuyuyuyuyu.leafarium.sample.SampleForest
 import dev.yuyuyuyuyu.leafarium.theme.LeafariumColors
 import dev.yuyuyuyuyu.leafarium.ui.tree.Avatar
 import kotlinx.coroutines.launch
@@ -87,16 +86,19 @@ fun SideNavigation(
             )
             Text(if (signedIn) "Sign out" else "Sign in", fontSize = 16.sp)
         }
-        Spacer(Modifier.height(32.dp))
-        Row(
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            Avatar(SampleForest.me, size = 40.dp)
-            Column {
-                Text(SampleForest.me.name, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
-                Text("@${SampleForest.me.handle}", style = MaterialTheme.typography.bodySmall, color = LeafariumColors.Muted)
+        val profile = myAccount.profile
+        if (profile != null) {
+            Spacer(Modifier.height(32.dp))
+            Row(
+                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Avatar(profile, size = 40.dp)
+                Column {
+                    Text(profile.name, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
+                    Text("@${profile.handle}", style = MaterialTheme.typography.bodySmall, color = LeafariumColors.Muted)
+                }
             }
         }
     }

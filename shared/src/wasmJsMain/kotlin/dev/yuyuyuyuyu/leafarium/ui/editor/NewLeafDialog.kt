@@ -44,7 +44,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
-import dev.yuyuyuyuyu.leafarium.sample.SampleForest
+import dev.yuyuyuyuyu.leafarium.sample.Tree
 import dev.yuyuyuyuyu.leafarium.theme.LeafariumColors
 import dev.yuyuyuyuyu.leafarium.ui.leaf.LeafBody
 import dev.yuyuyuyuyu.leafarium.ui.tree.Avatar
@@ -52,6 +52,7 @@ import kotlinx.coroutines.launch
 
 @Composable
 fun NewLeafDialog(
+    me: Tree,
     onPost: suspend (String) -> Boolean,
     onDismiss: () -> Unit,
 ) {
@@ -73,7 +74,7 @@ fun NewLeafDialog(
             Column {
                 NewLeafHeader(mode = mode, onModeChange = { mode = it }, onClose = onDismiss)
                 HorizontalDivider(color = LeafariumColors.Line)
-                NewLeafEditor(mode = mode, draft = draft, onDraftChange = { draft = it })
+                NewLeafEditor(me = me, mode = mode, draft = draft, onDraftChange = { draft = it })
                 if (failed) {
                     PostFailure(Modifier.padding(start = 24.dp, end = 24.dp, bottom = 12.dp))
                 }
@@ -99,6 +100,7 @@ fun NewLeafDialog(
 
 @Composable
 private fun NewLeafEditor(
+    me: Tree,
     mode: EditorMode,
     draft: TextFieldValue,
     onDraftChange: (TextFieldValue) -> Unit,
@@ -107,7 +109,7 @@ private fun NewLeafEditor(
         modifier = Modifier.padding(horizontal = 24.dp, vertical = 20.dp).heightIn(min = 320.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Avatar(SampleForest.me)
+        Avatar(me)
         Box(Modifier.weight(1f)) {
             when (mode) {
                 EditorMode.Write -> {

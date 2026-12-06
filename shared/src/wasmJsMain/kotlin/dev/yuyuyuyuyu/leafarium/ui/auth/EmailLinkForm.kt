@@ -53,7 +53,7 @@ fun EmailLinkForm(
                 }
             },
         ) {
-            AuthEmailInput(state = email, onSubmit = send, isError = failure != null)
+            AuthInput(kind = AuthInputKind.Email, state = email, onSubmit = send, isError = failure != null)
         }
         AuthPrimaryButton(text = sendText, onClick = send, enabled = !sending)
     }
