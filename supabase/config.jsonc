@@ -4,6 +4,9 @@
 	"auth": {
 		"site_url": "http://localhost:8080",
 		"additional_redirect_urls": ["http://localhost:8080/**"],
-		"enable_anonymous_sign_ins": true
+		"enable_anonymous_sign_ins": true,
+		"email": {
+			"enable_confirmations": true
+		}
 	}
 }
