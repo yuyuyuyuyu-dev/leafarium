@@ -13,16 +13,23 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import dev.yuyuyuyuyu.leafarium.data.MyAccount
 import dev.yuyuyuyuyu.leafarium.theme.LeafariumColors
 import dev.yuyuyuyuyu.leafarium.ui.navigation.Wordmark
+import kotlinx.coroutines.launch
 
 @Composable
 fun AuthFlow(
     screen: AuthScreen,
+    myAccount: MyAccount,
     onOpen: (AuthScreen) -> Unit,
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
@@ -40,15 +47,32 @@ fun AuthFlow(
         ) {
             Wordmark()
             when (screen) {
-                AuthScreen.SignIn -> SignInScreen(onOpen = onOpen)
-                AuthScreen.SignUp -> SignUpScreen(onOpen = onOpen)
-                is AuthScreen.CheckEmail -> CheckEmailScreen(email = screen.email, onOpen = onOpen)
-                AuthScreen.ForgotPassword -> ForgotPasswordScreen(onOpen = onOpen)
-                AuthScreen.NewPassword -> NewPasswordScreen()
+                AuthScreen.SignIn -> {
+                    SignInScreen(myAccount = myAccount, onOpen = onOpen)
+                }
+
+                is AuthScreen.CreateAccount -> {
+                    CreateAccountScreen(email = screen.email, myAccount = myAccount, onOpen = onOpen)
+                }
+
+                is AuthScreen.CheckEmail -> {
+                    CheckEmailScreen(email = screen.email, chosenTree = screen.chosenTree, myAccount = myAccount, onOpen = onOpen)
+                }
+
+                AuthScreen.CreateProfile -> {
+                    CreateProfileScreen(myAccount = myAccount)
+                }
             }
         }
-        IconButton(onClick = onClose, modifier = Modifier.padding(12.dp)) {
-            Icon(Icons.Rounded.Close, contentDescription = "Close")
+        if (screen == AuthScreen.CreateProfile) {
+            val scope = rememberCoroutineScope()
+            TextButton(onClick = { scope.launch { myAccount.signOut() } }, modifier = Modifier.padding(12.dp)) {
+                Text("Sign out", fontWeight = FontWeight.SemiBold)
+            }
+        } else {
+            IconButton(onClick = onClose, modifier = Modifier.padding(12.dp)) {
+                Icon(Icons.Rounded.Close, contentDescription = "Close")
+            }
         }
     }
 }

@@ -50,9 +50,10 @@ fun TreeScreen(
     navigator: Navigator,
     modifier: Modifier = Modifier,
 ) {
-    val tree = SampleForest.trees[handle]
-    val grown = if (tree == SampleForest.me) myLeaves.leaves else SampleForest.leavesOf(handle)
-    val leafCount = if (tree == SampleForest.me) grown.size else tree?.leafCount
+    val mine = handle == myLeaves.tree.handle
+    val tree = if (mine) myLeaves.tree else SampleForest.trees[handle]
+    val grown = if (mine) myLeaves.leaves else SampleForest.leavesOf(handle)
+    val leafCount = if (mine) grown.size else tree?.leafCount
     var section by remember(handle) { mutableIntStateOf(0) }
     LazyColumn(modifier) {
         item {
@@ -67,7 +68,7 @@ fun TreeScreen(
             item { EmptyState("This Tree has not been planted.") }
             return@LazyColumn
         }
-        item { TreeProfile(tree) }
+        item { TreeProfile(tree = tree, mine = mine) }
         item {
             PrimaryTabRow(selectedTabIndex = section, containerColor = LeafariumColors.Surface, contentColor = LeafariumColors.Ink) {
                 treeSections.forEachIndexed { index, title ->
@@ -89,7 +90,10 @@ fun TreeScreen(
 }
 
 @Composable
-private fun TreeProfile(tree: Tree) {
+private fun TreeProfile(
+    tree: Tree,
+    mine: Boolean,
+) {
     Column {
         Box(Modifier.fillMaxWidth().height(160.dp).background(LeafariumColors.Banner)) {
             Avatar(
@@ -108,10 +112,10 @@ private fun TreeProfile(tree: Tree) {
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.End,
         ) {
-            if (tree == SampleForest.me) {
-                OutlinedButton(onClick = {}) { Text("Edit Tree", color = LeafariumColors.Ink) }
-            } else {
+            if (!mine) {
                 FollowButton()
+            } else if (tree.handle.isNotEmpty()) {
+                OutlinedButton(onClick = {}) { Text("Edit Tree", color = LeafariumColors.Ink) }
             }
         }
         Column(
@@ -127,14 +131,18 @@ private fun TreeProfile(tree: Tree) {
 private fun TreeIdentity(tree: Tree) {
     Column {
         Text(tree.name, style = MaterialTheme.typography.headlineSmall)
-        Text("@${tree.handle}", style = MaterialTheme.typography.bodyMedium, color = LeafariumColors.Muted)
+        if (tree.handle.isNotEmpty()) {
+            Text("@${tree.handle}", style = MaterialTheme.typography.bodyMedium, color = LeafariumColors.Muted)
+        }
     }
     if (tree.bio.isNotBlank()) {
         LeafBody(tree.bio)
     }
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        Icon(Icons.Outlined.Yard, contentDescription = null, tint = LeafariumColors.Muted)
-        Text("Planted in ${tree.plantedIn}", style = MaterialTheme.typography.bodyMedium, color = LeafariumColors.Muted)
+    if (tree.plantedIn.isNotEmpty()) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Icon(Icons.Outlined.Yard, contentDescription = null, tint = LeafariumColors.Muted)
+            Text("Planted in ${tree.plantedIn}", style = MaterialTheme.typography.bodyMedium, color = LeafariumColors.Muted)
+        }
     }
     Row(horizontalArrangement = Arrangement.spacedBy(20.dp)) {
         TreeCount(tree.followingCount, "Following")

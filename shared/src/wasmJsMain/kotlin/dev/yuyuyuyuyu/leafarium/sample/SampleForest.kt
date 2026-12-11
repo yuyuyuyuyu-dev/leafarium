@@ -28,19 +28,6 @@ data class Leaf(
 )
 
 object SampleForest {
-    val me =
-        Tree(
-            handle = "yu",
-            name = "yu",
-            initials = "YU",
-            tone = AvatarTone.Moss,
-            bio = "Growing **Leafarium**.",
-            plantedIn = "November 2026",
-            leafCount = 0,
-            followingCount = 3,
-            followerCount = 0,
-        )
-
     private val mina =
         Tree(
             handle = "mina",
@@ -248,7 +235,7 @@ object SampleForest {
                 ),
         )
 
-    val trees = (listOf(me, mina, kai, sora, ren) + suggestedTrees).associateBy { it.handle }
+    val trees = (listOf(mina, kai, sora, ren) + suggestedTrees).associateBy { it.handle }
 
     val homeForest = forest.filter { it.id != "mina-2" }
 

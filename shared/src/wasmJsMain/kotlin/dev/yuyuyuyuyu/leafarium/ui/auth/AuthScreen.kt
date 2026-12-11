@@ -1,15 +1,18 @@
 package dev.yuyuyuyuyu.leafarium.ui.auth
 
+import dev.yuyuyuyuyu.leafarium.data.ChosenTree
+
 sealed interface AuthScreen {
     data object SignIn : AuthScreen
 
-    data object SignUp : AuthScreen
-
-    data class CheckEmail(
+    data class CreateAccount(
         val email: String,
     ) : AuthScreen
 
-    data object ForgotPassword : AuthScreen
+    data class CheckEmail(
+        val email: String,
+        val chosenTree: ChosenTree? = null,
+    ) : AuthScreen
 
-    data object NewPassword : AuthScreen
+    data object CreateProfile : AuthScreen
 }

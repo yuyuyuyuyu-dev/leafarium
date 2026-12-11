@@ -21,6 +21,8 @@ sealed interface Screen {
 
     data object Settings : Screen
 
+    data object MyTree : Screen
+
     data class TreeOf(
         val handle: String,
     ) : Screen
