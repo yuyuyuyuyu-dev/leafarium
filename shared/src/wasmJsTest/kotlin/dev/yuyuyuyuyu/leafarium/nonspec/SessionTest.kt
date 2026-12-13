@@ -35,13 +35,13 @@ class SessionTest {
     @BeforeTest
     fun forgetSession() {
         clearLocalStorage()
-        replaceUrlHash("")
+        replaceUrl("")
     }
 
     @AfterTest
     fun forgetSessionAndLink() {
         clearLocalStorage()
-        replaceUrlHash("")
+        replaceUrl("")
     }
 
     @Test
@@ -90,6 +90,20 @@ class SessionTest {
             onNodeWithText("Sign out").assertDoesNotExist()
         }
 
+    @Test
+    fun shouldAskForTheEmailAgainWhenTheSignInLinkHasExpired() =
+        runComposeUiTest {
+            // Arrange
+            replaceUrl("?sign_in=used-token-hash")
+
+            // Act
+            open(wide)
+
+            // Assert
+            waitUntil(hasText("That link has expired or was already used. Enter your email to get a new one."))
+            onNodeWithText("Sign out").assertDoesNotExist()
+        }
+
     private suspend fun visitWithoutSigningIn() {
         FakeSupabase().client.auth.signInAnonymously()
     }
@@ -97,10 +111,7 @@ class SessionTest {
     private fun followEmailedLink(email: String) {
         supabase.accountEmail = email
         supabase.plantAccountTree(name = "Tree", handle = "tree")
-        replaceUrlHash(
-            "#access_token=fake-account-token&expires_in=3600&refresh_token=fake-account-refresh-token" +
-                "&token_type=bearer&type=magiclink",
-        )
+        replaceUrl("?sign_in=" + FakeSupabase.SIGN_IN_TOKEN_HASH)
     }
 
     private fun ComposeUiTest.open(size: DpSize) {
@@ -132,6 +143,6 @@ class SessionTest {
 @OptIn(ExperimentalWasmJsInterop::class)
 private fun clearLocalStorage(): Unit = js("localStorage.clear()")
 
-private fun replaceUrlHash(hash: String) {
-    window.history.replaceState(null, "", window.location.pathname + window.location.search + hash)
+private fun replaceUrl(searchAndHash: String) {
+    window.history.replaceState(null, "", window.location.pathname + searchAndHash)
 }

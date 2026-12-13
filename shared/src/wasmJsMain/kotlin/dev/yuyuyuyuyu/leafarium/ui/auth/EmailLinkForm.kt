@@ -11,8 +11,8 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import dev.yuyuyuyuyu.leafarium.data.LinkSending
 import dev.yuyuyuyuyu.leafarium.data.MyAccount
-import dev.yuyuyuyuyu.leafarium.data.SignInLink
 import kotlinx.coroutines.launch
 
 @Composable
@@ -33,10 +33,9 @@ fun EmailLinkForm(
             failure = null
             sending = true
             scope.launch {
-                when (myAccount.emailSignInLink(to = address)) {
-                    SignInLink.Sent -> onOpen(AuthScreen.CheckEmail(email = address))
-                    SignInLink.NoAccount -> onOpen(AuthScreen.CreateAccount(email = address))
-                    SignInLink.Failed -> failure = "The link could not be sent. Wait a minute and try again."
+                when (myAccount.emailLink(to = address)) {
+                    LinkSending.Sent -> onOpen(AuthScreen.CheckEmail(email = address))
+                    LinkSending.Failed -> failure = "The link could not be sent. Wait a minute and try again."
                 }
                 sending = false
             }

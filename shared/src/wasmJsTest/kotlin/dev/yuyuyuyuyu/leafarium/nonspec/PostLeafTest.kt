@@ -50,7 +50,7 @@ class PostLeafTest {
 
             // Assert
             waitUntilShown("My first Leaf")
-            assertEquals(listOf("My first Leaf"), supabase.leaves)
+            assertEquals(expected = listOf("My first Leaf"), actual = supabase.leaves)
         }
 
     @Test
@@ -65,7 +65,7 @@ class PostLeafTest {
 
             // Assert
             waitUntilShown("Growing slowly")
-            assertEquals(emptyList(), supabase.leaves)
+            assertEquals(expected = emptyList(), actual = supabase.leaves)
         }
 
     @Test
@@ -82,7 +82,7 @@ class PostLeafTest {
             // Assert
             waitUntilShown("Written in the dialog")
             onNodeWithText("Write your Leaf in Markdown").assertDoesNotExist()
-            assertEquals(listOf("Written in the dialog"), supabase.leaves)
+            assertEquals(expected = listOf("Written in the dialog"), actual = supabase.leaves)
         }
 
     @Test
@@ -112,7 +112,7 @@ class PostLeafTest {
             // Assert
             waitUntilShown("Your Leaf could not be posted. Try again.")
             onNode(hasSetTextAction() and hasText("Not yet")).assertIsDisplayed()
-            assertEquals(emptyList(), supabase.leaves)
+            assertEquals(expected = emptyList(), actual = supabase.leaves)
         }
 
     private fun ComposeUiTest.open(size: DpSize) {

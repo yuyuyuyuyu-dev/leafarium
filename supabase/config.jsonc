@@ -2,11 +2,19 @@
 	"$schema": "https://supabase.com/schemas/config/v1.json",
 	"project_id": "leafarium",
 	"auth": {
-		"site_url": "http://localhost:8080",
-		"additional_redirect_urls": ["http://localhost:8080/**"],
-		"enable_anonymous_sign_ins": true,
-		"email": {
-			"enable_confirmations": true
+		"enable_anonymous_sign_ins": true
+	},
+	"edge_runtime": {
+		"secrets": {
+			"APP_URL": "http://localhost:8080/",
+			"MAIL_FROM": "Leafarium <hello@leafarium.test>",
+			"SMTP_HOST": "inbucket",
+			"SMTP_PORT": "1025",
+			"SIGN_UP_LINK_SECRET": "local-sign-up-link-secret"
 		}
+	},
+	"functions": {
+		"send-link": { "verify_jwt": false },
+		"create-account": { "verify_jwt": false }
 	}
 }

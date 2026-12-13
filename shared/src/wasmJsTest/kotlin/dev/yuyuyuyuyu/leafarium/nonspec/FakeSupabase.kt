@@ -3,6 +3,7 @@ package dev.yuyuyuyuyu.leafarium.nonspec
 import io.github.jan.supabase.SupabaseClient
 import io.github.jan.supabase.auth.Auth
 import io.github.jan.supabase.createSupabaseClient
+import io.github.jan.supabase.functions.Functions
 import io.github.jan.supabase.postgrest.Postgrest
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.MockRequestHandleScope
@@ -18,29 +19,28 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.JsonPrimitive
-import kotlinx.serialization.json.boolean
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
 import kotlinx.serialization.json.putJsonObject
+import kotlin.io.encoding.Base64
 import kotlin.time.Clock
 
 class FakeSupabase {
     val leaves = mutableListOf<String>()
-    val accounts = mutableSetOf<String>()
-    val signInLinksSentTo = mutableListOf<String>()
-    val signUpLinksSentTo = mutableListOf<String>()
+    val linksSentTo = mutableListOf<String>()
     var accountEmail: String? = null
     var reachable = true
+    var signUpLinksExpired = false
 
     val client: SupabaseClient by lazy {
         createSupabaseClient("https://leafarium.test", "fake-publishable-key") {
             httpEngine = MockEngine { request -> handle(request) }
             install(Auth)
             install(Postgrest)
+            install(Functions)
         }
     }
 
@@ -63,15 +63,42 @@ class FakeSupabase {
         profiles.plantAnotherTree(handle = handle)
     }
 
+    fun signUpTokenFor(email: String): String {
+        val payload = buildJsonObject { put("email", email) }.toString().encodeToByteArray()
+        return Base64.UrlSafe.withPadding(Base64.PaddingOption.ABSENT).encode(payload) + ".fake-signature"
+    }
+
     private fun MockRequestHandleScope.handle(request: HttpRequestData): HttpResponseData {
         val path = request.url.encodedPath
         return when {
-            !reachable -> json(HttpStatusCode.ServiceUnavailable, buildJsonObject { put("message", "Supabase is unreachable") })
-            path.startsWith("/auth/v1/") -> handleAuth(request, path.removePrefix("/auth/v1/"))
-            path == "/rest/v1/leaves" -> handleLeaves(request)
-            path == "/rest/v1/profiles" -> with(profiles) { respondTo(request) }
-            path.startsWith("/rest/v1/rpc/") -> handleRpc(request, path.removePrefix("/rest/v1/rpc/"))
-            else -> notFound(path)
+            !reachable -> {
+                json(HttpStatusCode.ServiceUnavailable, buildJsonObject { put("message", "Supabase is unreachable") })
+            }
+
+            path.startsWith("/auth/v1/") -> {
+                handleAuth(request, path.removePrefix("/auth/v1/"))
+            }
+
+            path == "/rest/v1/leaves" -> {
+                handleLeaves(request)
+            }
+
+            path == "/rest/v1/profiles" -> {
+                with(profiles) { respondTo(request) }
+            }
+
+            path == "/functions/v1/send-link" -> {
+                linksSentTo.add(jsonBody(request).getValue("email").jsonPrimitive.content)
+                json(HttpStatusCode.OK, buildJsonObject {})
+            }
+
+            path == "/functions/v1/create-account" -> {
+                createAccount(request)
+            }
+
+            else -> {
+                notFound(path)
+            }
         }
     }
 
@@ -84,11 +111,8 @@ class FakeSupabase {
                 json(HttpStatusCode.OK, session())
             }
 
-            HttpMethod.Post to "otp" -> {
-                val asked = jsonBody(request)
-                val linksSentTo = if (asked["create_user"]?.jsonPrimitive?.boolean == true) signUpLinksSentTo else signInLinksSentTo
-                linksSentTo.add(asked.getValue("email").jsonPrimitive.content)
-                json(HttpStatusCode.OK, buildJsonObject {})
+            HttpMethod.Post to "verify" -> {
+                verify(jsonBody(request).getValue("token_hash").jsonPrimitive.content)
             }
 
             HttpMethod.Get to "user" -> {
@@ -104,15 +128,38 @@ class FakeSupabase {
             }
         }
 
-    private fun MockRequestHandleScope.handleRpc(
-        request: HttpRequestData,
-        function: String,
-    ): HttpResponseData {
+    private fun MockRequestHandleScope.createAccount(request: HttpRequestData): HttpResponseData {
         val asked = jsonBody(request)
-        return when (function) {
-            "account_exists" -> json(HttpStatusCode.OK, JsonPrimitive(asked.getValue("email").jsonPrimitive.content in accounts))
-            "handle_is_free" -> json(HttpStatusCode.OK, JsonPrimitive(profiles.isFree(asked.getValue("handle").jsonPrimitive.content)))
-            else -> notFound(request.url.encodedPath)
+        val handle = asked.getValue("handle").jsonPrimitive.content
+        return when {
+            signUpLinksExpired -> {
+                json(HttpStatusCode.Gone, buildJsonObject { put("error", "link_expired") })
+            }
+
+            !profiles.isFree(handle) -> {
+                json(HttpStatusCode.Conflict, buildJsonObject { put("error", "handle_taken") })
+            }
+
+            else -> {
+                accountEmail = emailIn(asked.getValue("token").jsonPrimitive.content)
+                plantAccountTree(name = asked.getValue("name").jsonPrimitive.content, handle = handle)
+                json(HttpStatusCode.OK, buildJsonObject { put("token_hash", SIGN_UP_TOKEN_HASH) })
+            }
+        }
+    }
+
+    private fun MockRequestHandleScope.verify(tokenHash: String): HttpResponseData {
+        val email = accountEmail
+        return if (email != null && tokenHash in listOf(SIGN_IN_TOKEN_HASH, SIGN_UP_TOKEN_HASH)) {
+            json(HttpStatusCode.OK, accountSession(email))
+        } else {
+            json(
+                HttpStatusCode.Forbidden,
+                buildJsonObject {
+                    put("error_code", "otp_expired")
+                    put("msg", "Email link is invalid or has expired")
+                },
+            )
         }
     }
 
@@ -146,42 +193,63 @@ class FakeSupabase {
             )
         }
 
-    private fun session(): JsonObject =
-        buildJsonObject {
-            put("access_token", "fake-access-token")
-            put("refresh_token", "fake-refresh-token")
-            put("token_type", "bearer")
-            put("expires_in", SESSION_SECONDS)
-            putJsonObject("user") {
-                put("id", TREE_ID)
-                put("aud", "authenticated")
-                put("role", "authenticated")
-                put("is_anonymous", true)
-                putJsonObject("app_metadata") {}
-                putJsonObject("user_metadata") {}
-                putJsonArray("identities") {}
-            }
-        }
+    companion object {
+        const val SIGN_IN_TOKEN_HASH = "fake-sign-in-token-hash"
+    }
+}
 
-    private fun account(email: String): JsonObject =
-        buildJsonObject {
-            put("id", ACCOUNT_ID)
+private const val SIGN_UP_TOKEN_HASH = "fake-sign-up-token-hash"
+private const val TREE_ID = "11111111-1111-1111-1111-111111111111"
+private const val ACCOUNT_ID = "22222222-2222-2222-2222-222222222222"
+private const val ANOTHER_ID = "33333333-3333-3333-3333-333333333333"
+private const val SESSION_SECONDS = 3600
+
+private fun emailIn(token: String): String {
+    val payload = Base64.UrlSafe.withPadding(Base64.PaddingOption.ABSENT).decode(token.substringBefore("."))
+    return Json
+        .parseToJsonElement(payload.decodeToString())
+        .jsonObject
+        .getValue("email")
+        .jsonPrimitive.content
+}
+
+private fun session(): JsonObject =
+    buildJsonObject {
+        put("access_token", "fake-access-token")
+        put("refresh_token", "fake-refresh-token")
+        put("token_type", "bearer")
+        put("expires_in", SESSION_SECONDS)
+        putJsonObject("user") {
+            put("id", TREE_ID)
             put("aud", "authenticated")
             put("role", "authenticated")
-            put("email", email)
-            put("is_anonymous", false)
+            put("is_anonymous", true)
             putJsonObject("app_metadata") {}
             putJsonObject("user_metadata") {}
             putJsonArray("identities") {}
         }
-
-    private companion object {
-        const val TREE_ID = "11111111-1111-1111-1111-111111111111"
-        const val ACCOUNT_ID = "22222222-2222-2222-2222-222222222222"
-        const val ANOTHER_ID = "33333333-3333-3333-3333-333333333333"
-        const val SESSION_SECONDS = 3600
     }
-}
+
+private fun accountSession(email: String): JsonObject =
+    buildJsonObject {
+        put("access_token", "fake-account-token")
+        put("refresh_token", "fake-account-refresh-token")
+        put("token_type", "bearer")
+        put("expires_in", SESSION_SECONDS)
+        put("user", account(email))
+    }
+
+private fun account(email: String): JsonObject =
+    buildJsonObject {
+        put("id", ACCOUNT_ID)
+        put("aud", "authenticated")
+        put("role", "authenticated")
+        put("email", email)
+        put("is_anonymous", false)
+        putJsonObject("app_metadata") {}
+        putJsonObject("user_metadata") {}
+        putJsonArray("identities") {}
+    }
 
 private class FakeProfiles(
     private val accountId: String,
@@ -215,30 +283,10 @@ private class FakeProfiles(
                 json(HttpStatusCode.OK, JsonArray(profiles.filter { it.getValue("id").jsonPrimitive.content == id }))
             }
 
-            HttpMethod.Post -> {
-                plant(jsonBody(request))
-            }
-
             else -> {
                 notFound(request.url.encodedPath)
             }
         }
-
-    private fun MockRequestHandleScope.plant(asked: JsonObject): HttpResponseData {
-        val handle = asked.getValue("handle").jsonPrimitive.content
-        if (!isFree(handle)) {
-            return json(
-                HttpStatusCode.Conflict,
-                buildJsonObject {
-                    put("code", "23505")
-                    put("message", "duplicate key value violates unique constraint \"profiles_handle_key\"")
-                },
-            )
-        }
-        val planted = profile(id = accountId, name = asked.getValue("name").jsonPrimitive.content, handle = handle)
-        profiles.add(planted)
-        return json(HttpStatusCode.Created, JsonArray(listOf(planted)))
-    }
 
     private fun profile(
         id: String,

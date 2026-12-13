@@ -14,7 +14,14 @@ fun SignInScreen(
     AuthPage(modifier = modifier) {
         AuthHeading(
             title = "Sign in",
-            description = AnnotatedString("Enter your email. No password needed. If you’re new, you’ll create an account next."),
+            description =
+                AnnotatedString(
+                    if (myAccount.followedLinkExpired) {
+                        "That link has expired or was already used. Enter your email to get a new one."
+                    } else {
+                        "Enter your email. No password needed. We’ll send you a link to sign in, or to create your account if you’re new."
+                    },
+                ),
         )
         EmailLinkForm(myAccount = myAccount, onOpen = onOpen)
     }

@@ -3,10 +3,13 @@
 	"private": true,
 	"scripts": {
 		"biome": "biome",
+		"deno": "deno",
 		"supabase": "supabase"
 	},
 	"devDependencies": {
 		"@biomejs/biome": "2.6.11",
+		"deno": "2.9.9",
+		"postgres": "4.3.0",
 		"supabase": "3.7.0"
 	}
 }

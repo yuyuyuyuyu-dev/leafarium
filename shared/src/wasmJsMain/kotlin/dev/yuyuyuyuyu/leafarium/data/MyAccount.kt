@@ -6,18 +6,20 @@ import androidx.compose.runtime.setValue
 import dev.yuyuyuyuyu.leafarium.sample.Tree
 import dev.yuyuyuyuyu.leafarium.theme.AvatarTone
 import io.github.jan.supabase.SupabaseClient
+import io.github.jan.supabase.auth.OtpType
 import io.github.jan.supabase.auth.auth
-import io.github.jan.supabase.auth.parseSessionFromUrl
-import io.github.jan.supabase.auth.providers.builtin.OTP
-import io.github.jan.supabase.auth.status.SessionSource
 import io.github.jan.supabase.auth.status.SessionStatus
 import io.github.jan.supabase.exceptions.HttpRequestException
 import io.github.jan.supabase.exceptions.RestException
-import io.github.jan.supabase.postgrest.exception.PostgrestRestException
+import io.github.jan.supabase.functions.functions
 import io.github.jan.supabase.postgrest.from
-import io.github.jan.supabase.postgrest.postgrest
-import io.github.jan.supabase.postgrest.rpc
+import io.ktor.client.statement.bodyAsText
+import io.ktor.http.ContentType
+import io.ktor.http.HttpHeaders
+import io.ktor.http.HttpStatusCode
+import io.ktor.http.headersOf
 import kotlinx.browser.window
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChangedBy
 import kotlinx.coroutines.flow.map
@@ -29,7 +31,9 @@ import kotlinx.datetime.format.char
 import kotlinx.datetime.toLocalDateTime
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
 import org.w3c.dom.url.URL
+import kotlin.io.encoding.Base64
 import kotlin.time.Instant
 
 class MyAccount(
@@ -41,91 +45,107 @@ class MyAccount(
     var profile by mutableStateOf<Tree?>(null)
         private set
 
-    var needsProfile by mutableStateOf(false)
+    var signUpLink by mutableStateOf<SignUpLink?>(null)
+        private set
+
+    var followedLinkExpired by mutableStateOf(false)
         private set
 
     val me: Tree
         get() = profile ?: guest
 
-    private var treeChosenInLink: ChosenTree? = null
+    private val linkFollowed = CompletableDeferred<Unit>()
 
     suspend fun followSession() {
-        treeChosenInLink = takeTreeChosenInLink()
+        val followed = takeFollowedLink()
+        signUpLink = followed.signUpLink
         supabase.auth.awaitInitialization()
-        takeSessionFromFollowedLink()
+        followed.signInTokenHash?.let { tokenHash -> signIn(tokenHash = tokenHash) }
+        linkFollowed.complete(Unit)
         supabase.auth.sessionStatus
             .map { status -> status.signedInAccount() }
             .distinctUntilChangedBy { account -> account?.id to account?.email }
             .collectLatest { account -> follow(account) }
     }
 
-    suspend fun emailSignInLink(to: String): SignInLink =
+    suspend fun emailLink(to: String): LinkSending =
         try {
-            if (!accountExists(email = to)) {
-                SignInLink.NoAccount
-            } else {
-                supabase.auth.signInWith(OTP, redirectUrl = thisPage()) {
-                    email = to
-                    createUser = false
-                }
-                SignInLink.Sent
-            }
+            supabase.functions("send-link", body = EmailedAddress(email = to), headers = jsonHeaders)
+            followedLinkExpired = false
+            LinkSending.Sent
         } catch (ignored: RestException) {
-            SignInLink.Failed
+            LinkSending.Failed
         } catch (ignored: HttpRequestException) {
-            SignInLink.Failed
+            LinkSending.Failed
         }
 
-    suspend fun emailSignUpLink(
-        to: String,
-        tree: ChosenTree,
-    ): SignUpLink =
-        try {
-            if (!handleIsFree(handle = tree.handle)) {
-                SignUpLink.HandleTaken
-            } else {
-                supabase.auth.signInWith(OTP, redirectUrl = thisPage(choosing = tree)) {
-                    email = to
-                    createUser = true
-                }
-                SignUpLink.Sent
-            }
-        } catch (ignored: RestException) {
-            SignUpLink.Failed
-        } catch (ignored: HttpRequestException) {
-            SignUpLink.Failed
-        }
-
-    suspend fun createProfile(
+    suspend fun createAccount(
         name: String,
         handle: String,
-    ): ProfileCreation =
-        try {
-            profile =
-                supabase
-                    .from("profiles")
-                    .insert(NewProfile(handle = handle, name = name)) { select() }
-                    .decodeSingle<ProfileRow>()
-                    .toTree()
-            needsProfile = false
-            ProfileCreation.Created
-        } catch (rejected: PostgrestRestException) {
-            if (rejected.code == UNIQUE_VIOLATION) ProfileCreation.HandleTaken else ProfileCreation.Failed
+    ): AccountCreation {
+        val token = signUpLink?.token ?: return AccountCreation.Failed
+        return try {
+            val response =
+                supabase.functions(
+                    "create-account",
+                    body = NewAccount(token = token, name = name, handle = handle),
+                    headers = jsonHeaders,
+                )
+            val created = json.decodeFromString<CreatedAccount>(response.bodyAsText())
+            supabase.auth.verifyEmailOtp(type = OtpType.Email.MAGIC_LINK, tokenHash = created.tokenHash)
+            signUpLink = null
+            AccountCreation.Created
+        } catch (rejected: RestException) {
+            refusalOf(rejected)
         } catch (ignored: HttpRequestException) {
-            ProfileCreation.Failed
+            AccountCreation.Failed
         }
+    }
+
+    suspend fun awaitLinkFollowed() {
+        linkFollowed.await()
+    }
+
+    fun forgetFollowedLink() {
+        signUpLink = null
+        followedLinkExpired = false
+    }
 
     suspend fun signOut() {
         reaching { supabase.auth.signOut() }
     }
 
+    private suspend fun signIn(tokenHash: String) {
+        try {
+            supabase.auth.verifyEmailOtp(type = OtpType.Email.MAGIC_LINK, tokenHash = tokenHash)
+        } catch (ignored: RestException) {
+            followedLinkExpired = true
+        } catch (ignored: HttpRequestException) {
+            followedLinkExpired = true
+        }
+    }
+
+    private fun refusalOf(rejected: RestException): AccountCreation =
+        when (rejected.statusCode) {
+            HttpStatusCode.Conflict.value -> {
+                AccountCreation.HandleTaken
+            }
+
+            HttpStatusCode.Gone.value -> {
+                signUpLink = null
+                followedLinkExpired = true
+                AccountCreation.LinkExpired
+            }
+
+            else -> {
+                AccountCreation.Failed
+            }
+        }
+
     private suspend fun follow(account: Account?) {
         email = account?.email
         profile = null
-        needsProfile = false
         if (account == null) return
-        val chosen = treeChosenInLink.takeIf { account.fromLink }
-        treeChosenInLink = null
         reaching {
             profile =
                 supabase
@@ -133,85 +153,90 @@ class MyAccount(
                     .select { filter { eq("id", account.id) } }
                     .decodeSingleOrNull<ProfileRow>()
                     ?.toTree()
-            if (profile == null && chosen != null) {
-                createProfile(name = chosen.name, handle = chosen.handle)
-            }
-            needsProfile = profile == null
-        }
-    }
-
-    private suspend fun accountExists(email: String): Boolean =
-        supabase.postgrest.rpc("account_exists", EmailQuery(email = email)).decodeAs<Boolean>()
-
-    private suspend fun handleIsFree(handle: String): Boolean =
-        supabase.postgrest.rpc("handle_is_free", HandleQuery(handle = handle)).decodeAs<Boolean>()
-
-    private suspend fun takeSessionFromFollowedLink() {
-        val link = window.location.href
-        if ("access_token=" !in window.location.hash) return
-        window.history.replaceState(null, "", window.location.pathname + window.location.search)
-        val session = runCatching { supabase.auth.parseSessionFromUrl(link) }.getOrNull() ?: return
-        reaching {
-            val user = supabase.auth.retrieveUser(session.accessToken)
-            supabase.auth.importSession(session.copy(user = user), source = SessionSource.External)
         }
     }
 }
 
-data class ChosenTree(
-    val name: String,
-    val handle: String,
+data class SignUpLink(
+    val token: String,
+    val email: String,
 )
 
-enum class SignInLink {
+enum class LinkSending {
     Sent,
-    NoAccount,
     Failed,
 }
 
-enum class SignUpLink {
-    Sent,
-    HandleTaken,
-    Failed,
-}
-
-enum class ProfileCreation {
+enum class AccountCreation {
     Created,
     HandleTaken,
+    LinkExpired,
     Failed,
 }
 
-private const val UNIQUE_VIOLATION = "23505"
+private const val SIGN_IN = "sign_in"
+private const val SIGN_UP = "sign_up"
 
-private const val CHOSEN_NAME = "name"
-private const val CHOSEN_HANDLE = "handle"
+private val json = Json { ignoreUnknownKeys = true }
+
+private val jsonHeaders = headersOf(HttpHeaders.ContentType, ContentType.Application.Json.toString())
 
 private data class Account(
     val id: String,
     val email: String?,
-    val fromLink: Boolean,
+)
+
+private data class FollowedLink(
+    val signInTokenHash: String?,
+    val signUpLink: SignUpLink?,
 )
 
 private fun SessionStatus.signedInAccount(): Account? {
-    val signedIn = this as? SessionStatus.Authenticated
-    val user = signedIn?.session?.user?.takeUnless { it.isAnonymous == true }
-    return user?.let { Account(id = it.id, email = it.email, fromLink = signedIn.source is SessionSource.External) }
+    val user = (this as? SessionStatus.Authenticated)?.session?.user?.takeUnless { it.isAnonymous == true }
+    return user?.let { Account(id = it.id, email = it.email) }
 }
 
+private fun takeFollowedLink(): FollowedLink {
+    val page = URL(window.location.href)
+    val followed =
+        FollowedLink(
+            signInTokenHash = page.searchParams.get(SIGN_IN),
+            signUpLink = page.searchParams.get(SIGN_UP)?.let { token -> signUpLinkOf(token = token) },
+        )
+    if (page.searchParams.has(SIGN_IN) || page.searchParams.has(SIGN_UP)) {
+        page.searchParams.delete(SIGN_IN)
+        page.searchParams.delete(SIGN_UP)
+        window.history.replaceState(null, "", page.pathname + page.search + page.hash)
+    }
+    return followed
+}
+
+private fun signUpLinkOf(token: String): SignUpLink? =
+    runCatching {
+        val payload = Base64.UrlSafe.withPadding(Base64.PaddingOption.ABSENT_OPTIONAL).decode(token.substringBefore("."))
+        SignUpLink(token = token, email = json.decodeFromString<SignUpPayload>(payload.decodeToString()).email)
+    }.getOrNull()
+
 @Serializable
-private data class EmailQuery(
+private data class SignUpPayload(
     val email: String,
 )
 
 @Serializable
-private data class HandleQuery(
+private data class EmailedAddress(
+    val email: String,
+)
+
+@Serializable
+private data class NewAccount(
+    val token: String,
+    val name: String,
     val handle: String,
 )
 
 @Serializable
-private data class NewProfile(
-    val handle: String,
-    val name: String,
+private data class CreatedAccount(
+    @SerialName("token_hash") val tokenHash: String,
 )
 
 @Serializable
@@ -263,23 +288,3 @@ private val plantedInFormat =
         char(' ')
         year()
     }
-
-private fun thisPage(choosing: ChosenTree? = null): String {
-    val page = URL(window.location.origin + window.location.pathname)
-    if (choosing != null) {
-        page.searchParams.set(CHOSEN_NAME, choosing.name)
-        page.searchParams.set(CHOSEN_HANDLE, choosing.handle)
-    }
-    return page.href
-}
-
-private fun takeTreeChosenInLink(): ChosenTree? {
-    val page = URL(window.location.href)
-    val name = page.searchParams.get(CHOSEN_NAME)
-    val handle = page.searchParams.get(CHOSEN_HANDLE)
-    if (name == null && handle == null) return null
-    page.searchParams.delete(CHOSEN_NAME)
-    page.searchParams.delete(CHOSEN_HANDLE)
-    window.history.replaceState(null, "", page.pathname + page.search + page.hash)
-    return if (name != null && handle != null) ChosenTree(name = name, handle = handle) else null
-}

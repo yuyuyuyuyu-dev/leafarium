@@ -47,7 +47,7 @@ class CreateAccountTest {
     }
 
     @Test
-    fun shouldAskForANameAndHandleBeforeSendingAnythingToANewEmail() =
+    fun shouldEmailALinkToANewAddressWithoutAskingForAnythingElse() =
         runComposeUiTest {
             // Arrange
             open(wide)
@@ -58,33 +58,47 @@ class CreateAccountTest {
             onNodeWithText("Continue").performScrollTo().performClick()
 
             // Assert
-            waitUntil(isHeading() and hasText("Create your account"))
-            assertEquals(emptyList(), supabase.signInLinksSentTo + supabase.signUpLinksSentTo)
+            waitUntil(isHeading() and hasText("Check your email"))
+            assertEquals(expected = listOf("arisu@example.com"), actual = supabase.linksSentTo)
         }
 
     @Test
-    fun shouldEmailASignUpLinkOnceTheAccountIsCreated() =
+    fun shouldAskForANameAndHandleAfterFollowingTheSignUpLink() =
         runComposeUiTest {
             // Arrange
+            replaceUrl("?sign_up=" + supabase.signUpTokenFor(email = "arisu@example.com"))
+
+            // Act
             open(wide)
-            continueAsNewTree(email = "arisu@example.com")
+
+            // Assert
+            waitUntil(isHeading() and hasText("Create your account"))
+            onNodeWithText("arisu@example.com", substring = true).assertIsDisplayed()
+        }
+
+    @Test
+    fun shouldBeSignedInAsTheChosenTreeOnceTheAccountIsCreated() =
+        runComposeUiTest {
+            // Arrange
+            replaceUrl("?sign_up=" + supabase.signUpTokenFor(email = "arisu@example.com"))
+            open(wide)
             chooseTree(name = "Arisu Tachibana", handle = "arisu")
 
             // Act
             onNodeWithText("Create account").performScrollTo().performClick()
 
             // Assert
-            waitUntil(isHeading() and hasText("Check your email"))
-            assertEquals(listOf("arisu@example.com"), supabase.signUpLinksSentTo)
+            waitUntil(hasText("@arisu"))
+            onNodeWithText("Arisu Tachibana").assertIsDisplayed()
         }
 
     @Test
-    fun shouldAskForAnotherHandleBeforeSendingTheLinkWhenTheChosenOneIsTaken() =
+    fun shouldAskForAnotherHandleWhenTheChosenOneIsTaken() =
         runComposeUiTest {
             // Arrange
             supabase.plantAnotherTree(handle = "arisu")
+            replaceUrl("?sign_up=" + supabase.signUpTokenFor(email = "arisu@example.com"))
             open(wide)
-            continueAsNewTree(email = "arisu@example.com")
             chooseTree(name = "Arisu", handle = "ARISU")
 
             // Act
@@ -92,43 +106,40 @@ class CreateAccountTest {
 
             // Assert
             waitUntil(hasText("That handle is taken. Try another one."))
-            assertEquals(emptyList(), supabase.signUpLinksSentTo)
+            onNodeWithText("Sign out").assertDoesNotExist()
         }
 
     @Test
-    fun shouldBeSignedInAsTheChosenTreeAfterFollowingTheSignUpLink() =
+    fun shouldAskForAHandleMadeOfLettersNumbersAndUnderscores() =
         runComposeUiTest {
             // Arrange
-            supabase.accountEmail = "arisu@example.com"
-            replaceUrl(
-                "?name=Arisu+Tachibana&handle=arisu" +
-                    "#access_token=fake-account-token&expires_in=3600&refresh_token=fake-account-refresh-token" +
-                    "&token_type=bearer&type=signup",
-            )
+            replaceUrl("?sign_up=" + supabase.signUpTokenFor(email = "arisu@example.com"))
+            open(wide)
+            chooseTree(name = "Arisu", handle = "arisu!")
 
             // Act
-            open(wide)
+            onNodeWithText("Create account").performScrollTo().performClick()
 
             // Assert
-            waitUntil(hasText("@arisu"))
-            onNodeWithText("Arisu Tachibana").assertIsDisplayed()
-            onNode(isHeading() and hasText("Plant your Tree")).assertDoesNotExist()
+            waitUntil(hasText("Use up to 30 letters, numbers, or underscores."))
         }
 
-    private fun ComposeUiTest.continueAsNewTree(email: String) {
-        onNodeWithText("Sign in").performClick()
-        onNodeWithContentDescription("Email").performTextInput(email)
-        onNodeWithText("Continue").performScrollTo().performClick()
-    }
+    @Test
+    fun shouldAskForTheEmailAgainWhenTheSignUpLinkHasExpired() =
+        runComposeUiTest {
+            // Arrange
+            supabase.signUpLinksExpired = true
+            replaceUrl("?sign_up=" + supabase.signUpTokenFor(email = "arisu@example.com"))
+            open(wide)
+            chooseTree(name = "Arisu", handle = "arisu")
 
-    private suspend fun ComposeUiTest.chooseTree(
-        name: String,
-        handle: String,
-    ) {
-        waitUntil(isHeading() and hasText("Create your account"))
-        onNodeWithContentDescription("Name").performTextInput(name)
-        onNodeWithContentDescription("Handle").performTextInput(handle)
-    }
+            // Act
+            onNodeWithText("Create account").performScrollTo().performClick()
+
+            // Assert
+            waitUntil(hasText("That link has expired or was already used. Enter your email to get a new one."))
+            onNode(isHeading() and hasText("Sign in")).assertIsDisplayed()
+        }
 
     private fun ComposeUiTest.open(size: DpSize) {
         setContent {
@@ -138,21 +149,30 @@ class CreateAccountTest {
         }
     }
 
-    private suspend fun ComposeUiTest.waitUntil(matcher: SemanticsMatcher) {
-        withContext(Dispatchers.Default) {
-            withTimeout(5.seconds) {
-                while (onAllNodes(matcher).fetchSemanticsNodes().isEmpty()) {
-                    delay(10.milliseconds)
-                    awaitIdle()
-                }
-            }
-        }
-        onNode(matcher).assertIsDisplayed()
-    }
-
     private companion object {
         val wide = DpSize(1024.dp, 768.dp)
     }
+}
+
+private suspend fun ComposeUiTest.chooseTree(
+    name: String,
+    handle: String,
+) {
+    waitUntil(isHeading() and hasText("Create your account"))
+    onNodeWithContentDescription("Name").performTextInput(name)
+    onNodeWithContentDescription("Handle").performTextInput(handle)
+}
+
+private suspend fun ComposeUiTest.waitUntil(matcher: SemanticsMatcher) {
+    withContext(Dispatchers.Default) {
+        withTimeout(5.seconds) {
+            while (onAllNodes(matcher).fetchSemanticsNodes().isEmpty()) {
+                delay(10.milliseconds)
+                awaitIdle()
+            }
+        }
+    }
+    onNode(matcher).assertIsDisplayed()
 }
 
 @OptIn(ExperimentalWasmJsInterop::class)

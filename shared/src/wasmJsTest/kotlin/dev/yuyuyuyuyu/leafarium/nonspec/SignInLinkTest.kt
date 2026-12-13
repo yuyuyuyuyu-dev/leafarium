@@ -37,7 +37,6 @@ class SignInLinkTest {
     @BeforeTest
     fun forgetSession() {
         clearLocalStorage()
-        supabase.accounts.add("tree@example.com")
     }
 
     @Test
@@ -54,7 +53,7 @@ class SignInLinkTest {
             // Assert
             waitUntil(isHeading() and hasText("Check your email"))
             onNodeWithText("tree@example.com", substring = true).assertIsDisplayed()
-            assertEquals(listOf("tree@example.com"), supabase.signInLinksSentTo)
+            assertEquals(expected = listOf("tree@example.com"), actual = supabase.linksSentTo)
         }
 
     @Test
@@ -72,7 +71,7 @@ class SignInLinkTest {
 
             // Assert
             waitUntil(hasText("Sent again. It can take a minute to arrive."))
-            assertEquals(listOf("tree@example.com", "tree@example.com"), supabase.signInLinksSentTo)
+            assertEquals(expected = listOf("tree@example.com", "tree@example.com"), actual = supabase.linksSentTo)
         }
 
     @Test
@@ -104,7 +103,7 @@ class SignInLinkTest {
 
             // Assert
             waitUntil(hasText("Enter your email address."))
-            assertEquals(emptyList(), supabase.signInLinksSentTo)
+            assertEquals(expected = emptyList(), actual = supabase.linksSentTo)
         }
 
     private fun ComposeUiTest.open(size: DpSize) {

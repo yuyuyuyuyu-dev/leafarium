@@ -72,6 +72,32 @@ jobs:
       - name: Test the database
         run: npm run supabase -- test db
 
+  functions-test:
+    name: Functions test
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: "26"
+          package-manager-cache: false
+
+      - name: Install the Supabase CLI and Deno
+        run: npm ci
+
+      - name: Start Supabase
+        run: npm run supabase -- start --exclude studio,imgproxy,storage-api,realtime,postgres-meta,logflare,vector,supavisor
+
+      - name: Test the functions
+        run: npm run deno -- test --allow-net --allow-run --allow-env --allow-read supabase/functions/tests/
+
   build:
     name: Build
     runs-on: ubuntu-latest

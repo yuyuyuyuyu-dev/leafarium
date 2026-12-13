@@ -53,6 +53,7 @@ kotlin {
             implementation(libs.androidx.lifecycle.runtimeCompose)
             api(libs.supabase.auth)
             api(libs.supabase.postgrest)
+            api(libs.supabase.functions)
             implementation(libs.kotlinx.datetime)
         }
         webTest.dependencies {

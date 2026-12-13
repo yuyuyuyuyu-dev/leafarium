@@ -28,17 +28,14 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import dev.yuyuyuyuyu.leafarium.data.ChosenTree
+import dev.yuyuyuyuyu.leafarium.data.LinkSending
 import dev.yuyuyuyuyu.leafarium.data.MyAccount
-import dev.yuyuyuyuyu.leafarium.data.SignInLink
-import dev.yuyuyuyuyu.leafarium.data.SignUpLink
 import dev.yuyuyuyuyu.leafarium.theme.LeafariumColors
 import kotlinx.coroutines.launch
 
 @Composable
 fun CheckEmailScreen(
     email: String,
-    chosenTree: ChosenTree?,
     myAccount: MyAccount,
     onOpen: (AuthScreen) -> Unit,
     modifier: Modifier = Modifier,
@@ -59,7 +56,7 @@ fun CheckEmailScreen(
                     withStyle(SpanStyle(color = LeafariumColors.Ink, fontWeight = FontWeight.SemiBold)) {
                         append(email)
                     }
-                    append(if (chosenTree == null) ". Open it to continue to Leafarium." else ". Open it to finish creating your account.")
+                    append(". Open it to sign in, or to create your account if you’re new.")
                 },
             textAlign = TextAlign.Center,
         )
@@ -74,13 +71,8 @@ fun CheckEmailScreen(
                 onClick = {
                     resending = Resending.InProgress
                     scope.launch {
-                        val sent =
-                            if (chosenTree == null) {
-                                myAccount.emailSignInLink(to = email) == SignInLink.Sent
-                            } else {
-                                myAccount.emailSignUpLink(to = email, tree = chosenTree) == SignUpLink.Sent
-                            }
-                        resending = if (sent) Resending.Sent else Resending.Failed
+                        val sending = myAccount.emailLink(to = email)
+                        resending = if (sending == LinkSending.Sent) Resending.Sent else Resending.Failed
                     }
                 },
             )

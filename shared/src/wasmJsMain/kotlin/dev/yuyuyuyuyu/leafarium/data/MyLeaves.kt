@@ -61,6 +61,7 @@ class MyLeaves(
 
     private suspend fun signIn(): String {
         supabase.auth.awaitInitialization()
+        myAccount.awaitLinkFollowed()
         if (supabase.auth.currentSessionOrNull() == null) {
             supabase.auth.signInAnonymously()
         }

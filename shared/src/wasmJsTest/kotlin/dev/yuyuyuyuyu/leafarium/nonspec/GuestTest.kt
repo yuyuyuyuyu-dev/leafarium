@@ -33,30 +33,14 @@ class GuestTest {
     @BeforeTest
     fun forgetSession() {
         clearLocalStorage()
-        replaceUrlHash("")
+        replaceUrl("")
     }
 
     @AfterTest
     fun forgetSessionAndLink() {
         clearLocalStorage()
-        replaceUrlHash("")
+        replaceUrl("")
     }
-
-    @Test
-    fun shouldOfferToSignInAgainAfterSigningOutInsteadOfPlantingATree() =
-        runComposeUiTest {
-            // Arrange
-            followEmailedLink(email = "arisu@example.com")
-            open(wide)
-            waitUntil(isHeading() and hasText("Plant your Tree"))
-
-            // Act
-            onNodeWithText("Sign out").performClick()
-
-            // Assert
-            waitUntil(hasText("Sign in"))
-            onNode(isHeading() and hasText("Plant your Tree")).assertDoesNotExist()
-        }
 
     @Test
     fun shouldShowALeafPostedBeforeSigningInAsGrownByAGuest() =
@@ -71,14 +55,6 @@ class GuestTest {
             waitUntil(hasText("Grown before signing in"))
             onNodeWithText("Guest").assertIsDisplayed()
         }
-
-    private fun followEmailedLink(email: String) {
-        supabase.accountEmail = email
-        replaceUrlHash(
-            "#access_token=fake-account-token&expires_in=3600&refresh_token=fake-account-refresh-token" +
-                "&token_type=bearer&type=magiclink",
-        )
-    }
 
     private fun ComposeUiTest.open(size: DpSize) {
         setContent {
@@ -108,6 +84,6 @@ class GuestTest {
 @OptIn(ExperimentalWasmJsInterop::class)
 private fun clearLocalStorage(): Unit = js("localStorage.clear()")
 
-private fun replaceUrlHash(hash: String) {
-    window.history.replaceState(null, "", window.location.pathname + window.location.search + hash)
+private fun replaceUrl(searchAndHash: String) {
+    window.history.replaceState(null, "", window.location.pathname + searchAndHash)
 }

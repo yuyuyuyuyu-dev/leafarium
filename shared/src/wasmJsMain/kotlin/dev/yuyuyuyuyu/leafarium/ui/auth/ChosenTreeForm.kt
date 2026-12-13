@@ -11,11 +11,15 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import dev.yuyuyuyuyu.leafarium.data.ChosenTree
 import kotlinx.coroutines.launch
 
 private const val LONGEST_NAME = 50
 private val handlePattern = Regex("^[A-Za-z0-9_]{1,30}$")
+
+data class ChosenTree(
+    val name: String,
+    val handle: String,
+)
 
 enum class TreeChoice {
     Accepted,

@@ -69,9 +69,22 @@ fun App(supabase: SupabaseClient) {
                 authScreen = null
             }
         }
-        val shownAuthScreen = if (myAccount.needsProfile) AuthScreen.CreateProfile else authScreen
+        val shownAuthScreen =
+            when {
+                myAccount.signUpLink != null -> AuthScreen.CreateAccount
+                myAccount.followedLinkExpired && authScreen == null -> AuthScreen.SignIn
+                else -> authScreen
+            }
         if (shownAuthScreen != null) {
-            AuthFlow(screen = shownAuthScreen, myAccount = myAccount, onOpen = { authScreen = it }, onClose = { authScreen = null })
+            AuthFlow(
+                screen = shownAuthScreen,
+                myAccount = myAccount,
+                onOpen = { authScreen = it },
+                onClose = {
+                    myAccount.forgetFollowedLink()
+                    authScreen = null
+                },
+            )
         } else {
             BoxWithConstraints(Modifier.fillMaxSize().background(LeafariumColors.Ground)) {
                 if (maxWidth >= 720.dp) {
