@@ -28,7 +28,7 @@ as $$
   );
 $$;
 
-revoke all on function public.account_exists(text) from public;
-revoke all on function public.handle_is_free(text) from public;
+revoke all on function public.account_exists(text) from public, anon, authenticated;
+revoke all on function public.handle_is_free(text) from public, anon, authenticated;
 grant execute on function public.account_exists(text) to service_role;
 grant execute on function public.handle_is_free(text) to service_role;
