@@ -3,5 +3,18 @@
 	"project_id": "leafarium",
 	"auth": {
 		"enable_anonymous_sign_ins": true
+	},
+	"edge_runtime": {
+		"secrets": {
+			"APP_URL": "http://localhost:8080/",
+			"MAIL_FROM": "Leafarium <hello@leafarium.test>",
+			"SMTP_HOST": "inbucket",
+			"SMTP_PORT": "1025",
+			"SIGN_UP_LINK_SECRET": "local-sign-up-link-secret"
+		}
+	},
+	"functions": {
+		"send-link": { "verify_jwt": false },
+		"create-account": { "verify_jwt": false }
 	}
 }

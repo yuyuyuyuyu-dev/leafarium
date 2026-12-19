@@ -68,7 +68,9 @@ private fun LeafByline(
             fontWeight = FontWeight.Bold,
             modifier = Modifier.clickable(onClickLabel = "Open ${leaf.tree.name}'s Tree") { navigator.openTree(leaf.tree.handle) },
         )
-        Text("@${leaf.tree.handle}", style = MaterialTheme.typography.bodyMedium, color = LeafariumColors.Muted)
+        if (leaf.tree.handle.isNotEmpty()) {
+            Text("@${leaf.tree.handle}", style = MaterialTheme.typography.bodyMedium, color = LeafariumColors.Muted)
+        }
         Text("·", style = MaterialTheme.typography.bodyMedium, color = LeafariumColors.Muted)
         Text(leaf.grownAgo, style = MaterialTheme.typography.bodyMedium, color = LeafariumColors.Muted)
     }
