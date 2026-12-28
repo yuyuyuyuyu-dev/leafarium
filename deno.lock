@@ -18,10 +18,10 @@
   "workspace": {
     "packageJson": {
       "dependencies": [
-        "npm:@biomejs/biome@2.6.11",
-        "npm:deno@2.9.9",
-        "npm:postgres@4.3.0",
-        "npm:supabase@3.7.0"
+        "npm:@biomejs/biome@2.6.12",
+        "npm:deno@2.9.10",
+        "npm:postgres@4.4.0",
+        "npm:supabase@3.8.0"
       ]
     }
   }

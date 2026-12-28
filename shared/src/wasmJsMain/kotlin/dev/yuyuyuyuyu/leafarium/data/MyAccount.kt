@@ -3,7 +3,6 @@ package dev.yuyuyuyuyu.leafarium.data
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import dev.yuyuyuyuyu.leafarium.sample.Tree
 import dev.yuyuyuyuyu.leafarium.theme.AvatarTone
 import io.github.jan.supabase.SupabaseClient
 import io.github.jan.supabase.auth.OtpType
@@ -23,18 +22,11 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChangedBy
 import kotlinx.coroutines.flow.map
-import kotlinx.datetime.LocalDateTime
-import kotlinx.datetime.TimeZone
-import kotlinx.datetime.format
-import kotlinx.datetime.format.MonthNames
-import kotlinx.datetime.format.char
-import kotlinx.datetime.toLocalDateTime
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import org.w3c.dom.url.URL
 import kotlin.io.encoding.Base64
-import kotlin.time.Instant
 
 class MyAccount(
     private val supabase: SupabaseClient,
@@ -239,52 +231,13 @@ private data class CreatedAccount(
     @SerialName("token_hash") val tokenHash: String,
 )
 
-@Serializable
-private data class ProfileRow(
-    val handle: String,
-    val name: String,
-    @SerialName("planted_at") val plantedAt: String,
-)
-
 private val guest =
     Tree(
+        id = "",
         handle = "",
         name = "Guest",
         initials = "?",
         tone = AvatarTone.Sky,
         bio = "",
         plantedIn = "",
-        leafCount = 0,
-        followingCount = 0,
-        followerCount = 0,
     )
-
-private fun ProfileRow.toTree(): Tree =
-    Tree(
-        handle = handle,
-        name = name,
-        initials = initialsOf(name),
-        tone = AvatarTone.Moss,
-        bio = "",
-        plantedIn =
-            Instant
-                .parse(plantedAt)
-                .toLocalDateTime(TimeZone.currentSystemDefault())
-                .format(plantedInFormat),
-        leafCount = 0,
-        followingCount = 0,
-        followerCount = 0,
-    )
-
-private fun initialsOf(name: String): String {
-    val words = name.trim().split(Regex("\\s+"))
-    val initials = if (words.size >= 2) words.take(2).joinToString("") { it.take(1) } else name.trim().take(2)
-    return initials.uppercase()
-}
-
-private val plantedInFormat =
-    LocalDateTime.Format {
-        monthName(MonthNames.ENGLISH_FULL)
-        char(' ')
-        year()
-    }

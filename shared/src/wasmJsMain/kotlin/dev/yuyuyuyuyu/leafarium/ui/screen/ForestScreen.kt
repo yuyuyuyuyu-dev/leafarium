@@ -8,7 +8,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import dev.yuyuyuyuyu.leafarium.data.MyLeaves
-import dev.yuyuyuyuyu.leafarium.sample.SampleForest
 import dev.yuyuyuyuyu.leafarium.ui.editor.ForestComposer
 import dev.yuyuyuyuyu.leafarium.ui.leaf.LeafItem
 import dev.yuyuyuyuyu.leafarium.ui.navigation.Navigator
@@ -32,7 +31,10 @@ fun ForestScreen(
             item { ScreenHeader(title = "Forest", subtitle = "Leaves from the Trees you follow") }
             item { ForestComposer(me = myLeaves.tree, onPost = myLeaves::post) }
         }
-        items(myLeaves.leaves + SampleForest.homeForest, key = { it.id }) { leaf ->
+        if (myLeaves.leaves.isEmpty()) {
+            item { EmptyState("No Leaves here yet.") }
+        }
+        items(myLeaves.leaves, key = { it.id }) { leaf ->
             LeafItem(leaf, navigator, horizontalPadding = if (compact) 16.dp else 24.dp)
         }
     }

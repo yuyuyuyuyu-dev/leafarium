@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.HorizontalDivider
@@ -25,15 +24,15 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import dev.yuyuyuyuyu.leafarium.data.MyLeaves
-import dev.yuyuyuyuyu.leafarium.sample.Leaf
-import dev.yuyuyuyuyu.leafarium.sample.SampleForest
-import dev.yuyuyuyuyu.leafarium.sample.Tree
+import dev.yuyuyuyuyu.leafarium.data.Leaf
+import dev.yuyuyuyuyu.leafarium.data.Leafarium
+import dev.yuyuyuyuyu.leafarium.data.Lookup
+import dev.yuyuyuyuyu.leafarium.data.MyFollows
+import dev.yuyuyuyuyu.leafarium.data.Tree
 import dev.yuyuyuyuyu.leafarium.theme.LeafariumColors
 import dev.yuyuyuyuyu.leafarium.ui.editor.LeafTextField
 import dev.yuyuyuyuyu.leafarium.ui.leaf.LeafActions
 import dev.yuyuyuyuyu.leafarium.ui.leaf.LeafBody
-import dev.yuyuyuyuyu.leafarium.ui.leaf.LeafItem
 import dev.yuyuyuyuyu.leafarium.ui.navigation.Navigator
 import dev.yuyuyuyuyu.leafarium.ui.tree.Avatar
 import dev.yuyuyuyuyu.leafarium.ui.tree.FollowButton
@@ -41,20 +40,29 @@ import dev.yuyuyuyuyu.leafarium.ui.tree.FollowButton
 @Composable
 fun LeafScreen(
     leafId: String,
-    myLeaves: MyLeaves,
+    leafarium: Leafarium,
     navigator: Navigator,
     modifier: Modifier = Modifier,
 ) {
-    val leaf = myLeaves.leaves.firstOrNull { it.id == leafId } ?: SampleForest.leaf(leafId)
+    val me = leafarium.myLeaves.tree
+    val myLeaf = leafarium.myLeaves.leaves.firstOrNull { it.id == leafId }
+    val lookup = if (myLeaf != null) Lookup.Found(myLeaf) else rememberLookup(leafId) { leafarium.trees.leaf(id = it) }
     LazyColumn(modifier) {
         item { ScreenHeader(title = "Leaf", onBack = navigator.back) }
-        if (leaf == null) {
-            item { EmptyState("This Leaf has fallen.") }
-        } else {
-            item { LeafDetail(leaf = leaf, mine = leaf.tree == myLeaves.tree, navigator = navigator) }
-            item { ReplyComposer(leaf = leaf, me = myLeaves.tree) }
-            items(SampleForest.replies[leaf.id].orEmpty(), key = { it.id }) { reply ->
-                LeafItem(reply, navigator)
+        when (lookup) {
+            Lookup.InProgress -> {}
+
+            Lookup.Missing -> {
+                item { EmptyState("This Leaf has fallen.") }
+            }
+
+            Lookup.Failed -> {
+                item { EmptyState("This Leaf could not be loaded. Try again later.") }
+            }
+
+            is Lookup.Found -> {
+                item { LeafDetail(leaf = lookup.value, me = me, myFollows = leafarium.myFollows, navigator = navigator) }
+                item { ReplyComposer(leaf = lookup.value, me = me) }
             }
         }
     }
@@ -63,7 +71,8 @@ fun LeafScreen(
 @Composable
 private fun LeafDetail(
     leaf: Leaf,
-    mine: Boolean,
+    me: Tree,
+    myFollows: MyFollows,
     navigator: Navigator,
 ) {
     Column(
@@ -82,8 +91,8 @@ private fun LeafDetail(
                     Text("@${leaf.tree.handle}", style = MaterialTheme.typography.bodyMedium, color = LeafariumColors.Muted)
                 }
             }
-            if (!mine) {
-                FollowButton(initiallyFollowing = true)
+            if (leaf.tree != me) {
+                FollowButton(tree = leaf.tree, myFollows = myFollows, navigator = navigator)
             }
         }
         LeafBody(leaf.body, textStyle = MaterialTheme.typography.bodyLarge.copy(fontSize = 19.sp, lineHeight = 29.sp))
