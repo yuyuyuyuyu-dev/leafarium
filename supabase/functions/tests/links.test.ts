@@ -1,5 +1,5 @@
 import { assertEquals, assertMatch } from "jsr:@std/assert@1.0.19";
-import postgres from "npm:postgres@4.3.0";
+import postgres from "postgres";
 
 const functionsUrl = "http://127.0.0.1:54321/functions/v1";
 const authUrl = "http://127.0.0.1:54321/auth/v1";
