@@ -38,7 +38,7 @@ class Forest(
             supabase
                 .from("followed_leaves")
                 .select(leafColumns) {
-                    filter { keepViewerLikesAndSharesOf(viewerId = supabase.auth.currentUserOrNull()?.id) }
+                    filter { keepViewerReactionsOf(viewerId = supabase.auth.currentUserOrNull()?.id) }
                     order("grown_at", Order.DESCENDING)
                 }.decodeList<LeafRow>()
                 .mapNotNull { row ->

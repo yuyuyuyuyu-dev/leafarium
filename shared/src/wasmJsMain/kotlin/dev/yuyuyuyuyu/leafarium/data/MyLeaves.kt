@@ -29,7 +29,8 @@ class MyLeaves(
                     .select(leafColumns) {
                         filter {
                             eq("tree_id", tree)
-                            keepViewerLikesAndSharesOf(viewerId = tree)
+                            exact("replied_leaf_id", null)
+                            keepViewerReactionsOf(viewerId = tree)
                         }
                         order("grown_at", Order.DESCENDING)
                     }.decodeList<LeafRow>()

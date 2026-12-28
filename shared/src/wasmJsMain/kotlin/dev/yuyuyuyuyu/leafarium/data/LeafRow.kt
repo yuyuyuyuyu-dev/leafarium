@@ -27,6 +27,9 @@ internal data class LeafRow(
     @SerialName("viewer_likes") val viewerLikes: List<ViewerLikeRow> = emptyList(),
     @SerialName("share_counts") val shareCounts: List<CountRow> = emptyList(),
     @SerialName("viewer_shares") val viewerShares: List<ViewerShareRow> = emptyList(),
+    @SerialName("reply_counts") val replyCounts: List<CountRow> = emptyList(),
+    @SerialName("viewer_replies") val viewerReplies: List<ViewerReplyRow> = emptyList(),
+    @SerialName("replied_leaf") val repliedLeaf: RepliedLeafRow? = null,
 )
 
 @Serializable
@@ -40,29 +43,47 @@ internal data class ViewerShareRow(
 )
 
 @Serializable
+internal data class ViewerReplyRow(
+    val id: String,
+)
+
+@Serializable
+internal data class RepliedLeafRow(
+    val id: String,
+    @SerialName("tree_id") val treeId: String,
+)
+
+@Serializable
 internal data class SharedLeafRow(
     @SerialName("tree_id") val sharerId: String,
     @SerialName("shared_at") val sharedAt: String,
     val leaf: LeafRow,
 )
 
-private const val LEAF_WITH_LIKES_AND_SHARES =
-    "*,like_counts:likes(count),viewer_likes:likes(leaf_id),share_counts:shares(count),viewer_shares:shares(leaf_id)"
+private const val LEAF_WITH_REACTIONS =
+    "*,like_counts:likes(count),viewer_likes:likes(leaf_id),share_counts:shares(count),viewer_shares:shares(leaf_id)," +
+        "reply_counts:leaves!replied_leaf_id(count),viewer_replies:leaves!replied_leaf_id(id)"
 
-internal val leafColumns = Columns.raw(LEAF_WITH_LIKES_AND_SHARES)
+private const val LEAF_WITH_REACTIONS_AND_REPLIED_LEAF = "$LEAF_WITH_REACTIONS,replied_leaf:replied_leaf_id(id,tree_id)"
 
-internal val likedLeafColumns = Columns.raw("leaf:leaves($LEAF_WITH_LIKES_AND_SHARES)")
+internal val leafColumns = Columns.raw(LEAF_WITH_REACTIONS)
 
-internal val sharedLeafColumns = Columns.raw("tree_id,shared_at,leaf:leaves($LEAF_WITH_LIKES_AND_SHARES)")
+internal val leafOrReplyColumns = Columns.raw(LEAF_WITH_REACTIONS_AND_REPLIED_LEAF)
 
-internal fun PostgrestFilterBuilder.keepViewerLikesAndSharesOf(viewerId: String?) {
+internal val likedLeafColumns = Columns.raw("leaf:leaves($LEAF_WITH_REACTIONS_AND_REPLIED_LEAF)")
+
+internal val sharedLeafColumns = Columns.raw("tree_id,shared_at,leaf:leaves($LEAF_WITH_REACTIONS_AND_REPLIED_LEAF)")
+
+internal fun PostgrestFilterBuilder.keepViewerReactionsOf(viewerId: String?) {
     keepRowsOf(viewerId = viewerId, relation = "viewer_likes")
     keepRowsOf(viewerId = viewerId, relation = "viewer_shares")
+    keepRowsOf(viewerId = viewerId, relation = "viewer_replies")
 }
 
-internal fun PostgrestFilterBuilder.keepViewerLikesAndSharesOnEmbeddedLeavesOf(viewerId: String?) {
+internal fun PostgrestFilterBuilder.keepViewerReactionsOnEmbeddedLeavesOf(viewerId: String?) {
     keepRowsOf(viewerId = viewerId, relation = "leaf.viewer_likes")
     keepRowsOf(viewerId = viewerId, relation = "leaf.viewer_shares")
+    keepRowsOf(viewerId = viewerId, relation = "leaf.viewer_replies")
 }
 
 private fun PostgrestFilterBuilder.keepRowsOf(
@@ -79,6 +100,7 @@ private fun PostgrestFilterBuilder.keepRowsOf(
 internal fun LeafRow.toLeaf(
     now: Instant,
     tree: Tree,
+    repliedTree: Tree? = null,
 ): Leaf {
     val grown = Instant.parse(grownAt)
     return Leaf(
@@ -88,11 +110,13 @@ internal fun LeafRow.toLeaf(
         grownAt = grown,
         grownAtLabel = grown.toLocalDateTime(TimeZone.currentSystemDefault()).format(grownAtLabelFormat),
         body = body,
-        replyCount = 0,
+        replyCount = replyCounts.sumOf { it.count },
         shareCount = shareCounts.sumOf { it.count },
         likeCount = likeCounts.sumOf { it.count },
         liked = viewerLikes.isNotEmpty(),
         shared = viewerShares.isNotEmpty(),
+        idsOfViewerReplies = viewerReplies.map { it.id }.toSet(),
+        repliedLeaf = repliedLeaf?.let { replied -> repliedTree?.let { RepliedLeaf(id = replied.id, tree = it) } },
     )
 }
 

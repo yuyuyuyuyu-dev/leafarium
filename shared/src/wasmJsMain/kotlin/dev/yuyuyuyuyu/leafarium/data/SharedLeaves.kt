@@ -17,7 +17,7 @@ class SharedLeaves(
                 .select(sharedLeafColumns) {
                     filter {
                         eq("tree_id", tree.id)
-                        keepViewerLikesAndSharesOnEmbeddedLeavesOf(viewerId = viewerId)
+                        keepViewerReactionsOnEmbeddedLeavesOf(viewerId = viewerId)
                     }
                     order("shared_at", Order.DESCENDING)
                 }.decodeList<SharedLeafRow>()
@@ -30,7 +30,7 @@ class SharedLeaves(
             supabase
                 .from("followed_shares")
                 .select(sharedLeafColumns) {
-                    filter { keepViewerLikesAndSharesOnEmbeddedLeavesOf(viewerId = viewerId) }
+                    filter { keepViewerReactionsOnEmbeddedLeavesOf(viewerId = viewerId) }
                     order("shared_at", Order.DESCENDING)
                 }.decodeList<SharedLeafRow>()
         return entriesOf(rows = rows, sharersById = followedTrees.associateBy { it.id })
@@ -40,7 +40,7 @@ class SharedLeaves(
         rows: List<SharedLeafRow>,
         sharersById: Map<String, Tree>,
     ): List<LeafEntry> {
-        val growersById = supabase.growersOf(rows.map { it.leaf })
+        val growersById = supabase.growersOfLeavesAndRepliedLeaves(rows.map { it.leaf })
         return rows.mapNotNull { row ->
             val sharer = sharersById[row.sharerId]
             val grower = growersById[row.leaf.treeId]
@@ -48,7 +48,12 @@ class SharedLeaves(
                 null
             } else {
                 LeafEntry(
-                    leaf = row.leaf.toLeaf(now = Clock.System.now(), tree = grower),
+                    leaf =
+                        row.leaf.toLeaf(
+                            now = Clock.System.now(),
+                            tree = grower,
+                            repliedTree = growersById[row.leaf.repliedLeaf?.treeId],
+                        ),
                     share = Share(sharedBy = sharer, sharedAt = Instant.parse(row.sharedAt)),
                 )
             }

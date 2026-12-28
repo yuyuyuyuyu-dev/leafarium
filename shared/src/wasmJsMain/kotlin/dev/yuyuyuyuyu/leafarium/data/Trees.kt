@@ -4,6 +4,7 @@ import io.github.jan.supabase.SupabaseClient
 import io.github.jan.supabase.postgrest.from
 import io.github.jan.supabase.postgrest.query.Columns
 import io.github.jan.supabase.postgrest.query.Order
+import io.github.jan.supabase.postgrest.query.filter.FilterOperator
 import kotlinx.serialization.Serializable
 import kotlin.time.Clock
 
@@ -13,7 +14,7 @@ class Trees(
 ) {
     suspend fun visit(handle: String): Lookup<VisitedTree> =
         lookUp {
-            profileWhere(column = "handle", value = handle)?.toTree()?.let { tree ->
+            profileOf(handle = handle)?.toTree()?.let { tree ->
                 VisitedTree(tree = tree, leaves = leavesOf(tree), sharedLeaves = sharedLeaves.sharedBy(tree))
             }
         }
@@ -24,15 +25,19 @@ class Trees(
             val row =
                 supabase
                     .from("leaves")
-                    .select(leafColumns) {
+                    .select(leafOrReplyColumns) {
                         filter {
                             eq("id", id)
-                            keepViewerLikesAndSharesOf(viewerId = viewerId)
+                            keepViewerReactionsOf(viewerId = viewerId)
                         }
                     }.decodeSingleOrNull<LeafRow>()
-            val tree = row?.let { profileWhere(column = "id", value = it.treeId) }?.toTree()
-            tree?.let { row.toLeaf(now = Clock.System.now(), tree = it) }
+            row?.let { leavesFrom(rows = listOf(it)).firstOrNull() }
         }
+
+    suspend fun repliesTo(leafId: String): Lookup<List<Leaf>> = lookUp { repliesWhere(column = "replied_leaf_id", value = leafId) }
+
+    suspend fun repliesBy(tree: Tree): Lookup<List<LeafEntry>> =
+        lookUp { repliesWhere(column = "tree_id", value = tree.id).map { LeafEntry(leaf = it) } }
 
     suspend fun leavesLikedBy(tree: Tree): Lookup<List<LeafEntry>> =
         lookUp {
@@ -43,15 +48,12 @@ class Trees(
                     .select(likedLeafColumns) {
                         filter {
                             eq("tree_id", tree.id)
-                            keepViewerLikesAndSharesOnEmbeddedLeavesOf(viewerId = viewerId)
+                            keepViewerReactionsOnEmbeddedLeavesOf(viewerId = viewerId)
                         }
                         order("liked_at", Order.DESCENDING)
                     }.decodeList<LikedLeafRow>()
                     .map { it.leaf }
-            val growersById = supabase.growersOf(rows)
-            rows.mapNotNull { row ->
-                growersById[row.treeId]?.let { grower -> LeafEntry(leaf = row.toLeaf(now = Clock.System.now(), tree = grower)) }
-            }
+            leavesFrom(rows = rows).map { LeafEntry(leaf = it) }
         }
 
     suspend fun followCountsOf(tree: Tree): FollowCounts? {
@@ -67,13 +69,10 @@ class Trees(
         return counts
     }
 
-    private suspend fun profileWhere(
-        column: String,
-        value: String,
-    ): ProfileRow? =
+    private suspend fun profileOf(handle: String): ProfileRow? =
         supabase
             .from("profiles")
-            .select { filter { eq(column, value) } }
+            .select { filter { eq("handle", handle) } }
             .decodeSingleOrNull<ProfileRow>()
 
     private suspend fun leavesOf(tree: Tree): List<Leaf> {
@@ -83,11 +82,40 @@ class Trees(
             .select(leafColumns) {
                 filter {
                     eq("tree_id", tree.id)
-                    keepViewerLikesAndSharesOf(viewerId = viewerId)
+                    exact("replied_leaf_id", null)
+                    keepViewerReactionsOf(viewerId = viewerId)
                 }
                 order("grown_at", Order.DESCENDING)
             }.decodeList<LeafRow>()
             .map { it.toLeaf(now = Clock.System.now(), tree = tree) }
+    }
+
+    private suspend fun repliesWhere(
+        column: String,
+        value: String,
+    ): List<Leaf> {
+        val viewerId = supabase.viewerId()
+        val rows =
+            supabase
+                .from("leaves")
+                .select(leafOrReplyColumns) {
+                    filter {
+                        eq(column, value)
+                        filterNot("replied_leaf_id", FilterOperator.IS, null)
+                        keepViewerReactionsOf(viewerId = viewerId)
+                    }
+                    order("grown_at", Order.DESCENDING)
+                }.decodeList<LeafRow>()
+        return leavesFrom(rows = rows)
+    }
+
+    private suspend fun leavesFrom(rows: List<LeafRow>): List<Leaf> {
+        val growersById = supabase.growersOfLeavesAndRepliedLeaves(rows)
+        return rows.mapNotNull { row ->
+            growersById[row.treeId]?.let { grower ->
+                row.toLeaf(now = Clock.System.now(), tree = grower, repliedTree = growersById[row.repliedLeaf?.treeId])
+            }
+        }
     }
 
     private suspend fun <T : Any> lookUp(find: suspend () -> T?): Lookup<T> {

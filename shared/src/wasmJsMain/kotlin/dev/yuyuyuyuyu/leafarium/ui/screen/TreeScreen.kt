@@ -129,18 +129,24 @@ private fun rememberEntriesIn(
         }
 
         TreeSection.Replies -> {
-            Lookup.Found(emptyList())
+            rememberEntriesOf(tree = visited.tree, leafarium = leafarium) { leafarium.trees.repliesBy(tree = it) }
         }
 
         TreeSection.Likes -> {
-            if (visited.tree.id.isEmpty()) {
-                Lookup.Found(emptyList())
-            } else {
-                rememberLookup(key = visited.tree.id, viewer = leafarium.myAccount.email) {
-                    leafarium.trees.leavesLikedBy(tree = visited.tree)
-                }
-            }
+            rememberEntriesOf(tree = visited.tree, leafarium = leafarium) { leafarium.trees.leavesLikedBy(tree = it) }
         }
+    }
+
+@Composable
+private fun rememberEntriesOf(
+    tree: Tree,
+    leafarium: Leafarium,
+    find: suspend (Tree) -> Lookup<List<LeafEntry>>,
+): Lookup<List<LeafEntry>> =
+    if (tree.id.isEmpty()) {
+        Lookup.Found(emptyList())
+    } else {
+        rememberLookup(key = tree.id, viewer = leafarium.myAccount.email) { find(tree) }
     }
 
 private fun LazyListScope.entriesIn(
