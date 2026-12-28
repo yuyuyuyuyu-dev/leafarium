@@ -21,9 +21,13 @@ fun ForestScreen(
 ) {
     val myLeaves = leafarium.myLeaves
     val forest = leafarium.forest
-    LaunchedEffect(forest, leafarium.myFollows.followedTrees) { forest.loadFollowedLeaves() }
+    LaunchedEffect(forest, leafarium.myFollows.followedTrees) { forest.loadFromFollowedTrees() }
     val listState = rememberLazyListState()
-    val newest = forest.leaves.firstOrNull()?.id
+    val newest =
+        forest.entries
+            .firstOrNull()
+            ?.leaf
+            ?.id
     LaunchedEffect(newest) {
         if (newest != null) {
             listState.scrollToItem(0)
@@ -34,13 +38,13 @@ fun ForestScreen(
             item { ScreenHeader(title = "Forest", subtitle = "Leaves from the Trees you follow") }
             item { ForestComposer(me = myLeaves.tree, onPost = myLeaves::post) }
         }
-        if (forest.leaves.isEmpty()) {
+        if (forest.entries.isEmpty()) {
             item { EmptyState("No Leaves here yet.") }
         }
-        items(forest.leaves, key = { it.id }) { leaf ->
+        items(forest.entries, key = { it.leaf.id }) { entry ->
             LeafItem(
-                leaf = leaf,
-                myLikes = leafarium.myLikes,
+                entry = entry,
+                leafarium = leafarium,
                 navigator = navigator,
                 horizontalPadding = if (compact) 16.dp else 24.dp,
             )

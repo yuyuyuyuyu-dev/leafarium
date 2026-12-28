@@ -29,12 +29,18 @@ import kotlin.io.encoding.Base64
 import kotlin.time.Clock
 
 class FakeSupabase {
-    val leaves = mutableListOf<String>()
+    val leaves: List<String>
+        get() =
+            database.leaves
+                .filter { it.getValue("tree_id").jsonPrimitive.content == TREE_ID }
+                .map(::bodyOf)
     val linksSentTo = mutableListOf<String>()
     val handlesFollowedByAccount: List<String>
-        get() = profiles.handlesFollowedByAccount
+        get() = database.profiles.handlesFollowedByAccount
     val leavesLikedByAccount: List<String>
-        get() = likes.leavesLikedByAccount(leaves = rows).map { it.getValue("body").jsonPrimitive.content }
+        get() = database.likes.leavesLikedByAccount(leaves = database.leaves).map(::bodyOf)
+    val leavesSharedByAccount: List<String>
+        get() = database.shares.leavesSharedBy(treeId = ACCOUNT_ID, leaves = database.leaves).map(::bodyOf)
     var accountEmail: String? = null
     var reachable = true
     var signUpLinksExpired = false
@@ -48,39 +54,47 @@ class FakeSupabase {
         }
     }
 
-    private val rows = mutableListOf<JsonObject>()
-    private val profiles = FakeProfiles(accountId = ACCOUNT_ID, anotherId = ANOTHER_ID)
-    private val likes = FakeLikes(accountId = ACCOUNT_ID)
+    private val database = FakeDatabase()
 
     fun grow(body: String) {
-        rows.add(0, row(body = body, treeId = TREE_ID))
-        leaves.add(body)
+        database.grow(body = body, treeId = TREE_ID)
     }
 
     fun growOnAnotherTree(
         body: String,
         likesOfOthers: Int = 0,
         likedByAccount: Boolean = false,
+        sharesOfOthers: Int = 0,
+        sharedByAccount: Boolean = false,
     ) {
-        val leaf = row(body = body, treeId = ANOTHER_ID)
-        rows.add(0, leaf)
-        likes.start(leaf = leaf, likesOfOthers = likesOfOthers, likedByAccount = likedByAccount)
+        val leaf = database.grow(body = body, treeId = ANOTHER_ID)
+        database.likes.start(leaf = leaf, likesOfOthers = likesOfOthers, likedByAccount = likedByAccount)
+        database.shares.start(leaf = leaf, sharesOfOthers = sharesOfOthers, sharedByAccount = sharedByAccount)
+    }
+
+    fun shareFromFollowedTree(
+        body: String,
+        handle: String,
+    ) {
+        database.profiles.plantSharingTree(id = SHARING_ID, handle = handle)
+        database.profiles.follow(treeId = SHARING_ID)
+        database.shares.share(treeId = SHARING_ID, leaf = database.leaves.first { bodyOf(it) == body })
     }
 
     fun plantAccountTree(
         name: String,
         handle: String,
     ) {
-        profiles.plantAccountTree(name = name, handle = handle)
+        database.profiles.plantAccountTree(name = name, handle = handle)
     }
 
     fun plantAnotherTree(
         handle: String,
         followedByAccount: Boolean = false,
     ) {
-        profiles.plantAnotherTree(handle = handle)
+        database.profiles.plantAnotherTree(handle = handle)
         if (followedByAccount) {
-            profiles.follow(treeId = ANOTHER_ID)
+            database.profiles.follow(treeId = ANOTHER_ID)
         }
     }
 
@@ -100,25 +114,8 @@ class FakeSupabase {
                 handleAuth(request, path.removePrefix("/auth/v1/"))
             }
 
-            path == "/rest/v1/leaves" -> {
-                handleLeaves(request)
-            }
-
-            path == "/rest/v1/followed_leaves" -> {
-                val followed = profiles.leavesFollowedByAccount(leaves = rows)
-                json(HttpStatusCode.OK, JsonArray(followed.map { likes.withLikes(leaf = it, request = request) }))
-            }
-
-            path == "/rest/v1/likes" -> {
-                with(likes) { respondTo(request = request, leaves = rows) }
-            }
-
-            path == "/rest/v1/profiles" -> {
-                with(profiles) { respondTo(request) }
-            }
-
-            path == "/rest/v1/follows" -> {
-                with(profiles) { respondToFollows(request) }
+            path.startsWith("/rest/v1/") -> {
+                with(database) { respondTo(request = request, table = path.removePrefix("/rest/v1/")) }
             }
 
             path == "/functions/v1/send-link" -> {
@@ -170,7 +167,7 @@ class FakeSupabase {
                 json(HttpStatusCode.Gone, buildJsonObject { put("error", "link_expired") })
             }
 
-            !profiles.isFree(handle) -> {
+            !database.profiles.isFree(handle) -> {
                 json(HttpStatusCode.Conflict, buildJsonObject { put("error", "handle_taken") })
             }
 
@@ -197,40 +194,6 @@ class FakeSupabase {
         }
     }
 
-    private fun MockRequestHandleScope.handleLeaves(request: HttpRequestData): HttpResponseData =
-        when (request.method) {
-            HttpMethod.Get -> {
-                val found = rows.filter { it.matches(request, "id") && it.matches(request, "tree_id") }
-                json(HttpStatusCode.OK, JsonArray(found.map { likes.withLikes(leaf = it, request = request) }))
-            }
-
-            HttpMethod.Post -> {
-                grow(jsonBody(request).getValue("body").jsonPrimitive.content)
-                json(HttpStatusCode.Created, JsonArray(listOf(rows.first())))
-            }
-
-            else -> {
-                notFound(request.url.encodedPath)
-            }
-        }
-
-    private fun row(
-        body: String,
-        treeId: String,
-    ): JsonObject =
-        buildJsonObject {
-            put("id", "leaf-${rows.size + 1}")
-            put("tree_id", treeId)
-            put("body", body)
-            put(
-                "grown_at",
-                Clock.System
-                    .now()
-                    .toString()
-                    .replace("Z", "+00:00"),
-            )
-        }
-
     companion object {
         const val SIGN_IN_TOKEN_HASH = "fake-sign-in-token-hash"
     }
@@ -240,7 +203,109 @@ private const val SIGN_UP_TOKEN_HASH = "fake-sign-up-token-hash"
 private const val TREE_ID = "11111111-1111-1111-1111-111111111111"
 private const val ACCOUNT_ID = "22222222-2222-2222-2222-222222222222"
 private const val ANOTHER_ID = "33333333-3333-3333-3333-333333333333"
+private const val SHARING_ID = "44444444-4444-4444-4444-444444444444"
 private const val SESSION_SECONDS = 3600
+
+private class FakeDatabase {
+    val leaves = mutableListOf<JsonObject>()
+    val profiles = FakeProfiles(accountId = ACCOUNT_ID, anotherId = ANOTHER_ID)
+    val likes = FakeLikes(accountId = ACCOUNT_ID)
+    val shares = FakeShares(accountId = ACCOUNT_ID)
+
+    fun grow(
+        body: String,
+        treeId: String,
+    ): JsonObject {
+        val leaf =
+            buildJsonObject {
+                put("id", "leaf-${leaves.size + 1}")
+                put("tree_id", treeId)
+                put("body", body)
+                put(
+                    "grown_at",
+                    Clock.System
+                        .now()
+                        .toString()
+                        .replace("Z", "+00:00"),
+                )
+            }
+        leaves.add(0, leaf)
+        return leaf
+    }
+
+    fun MockRequestHandleScope.respondTo(
+        request: HttpRequestData,
+        table: String,
+    ): HttpResponseData =
+        when (table) {
+            "leaves" -> {
+                respondToLeaves(request)
+            }
+
+            "followed_leaves" -> {
+                val followed = profiles.leavesFollowedByAccount(leaves = leaves)
+                json(HttpStatusCode.OK, JsonArray(followed.map { withLikesAndShares(leaf = it, request = request) }))
+            }
+
+            "likes" -> {
+                with(likes) { respondTo(request = request, leaves = leaves, embedded = ::embeddedLeaf) }
+            }
+
+            "shares" -> {
+                with(shares) { respondTo(request = request, leaves = leaves, embedded = ::embeddedLeaf) }
+            }
+
+            "followed_shares" -> {
+                val followed = shares.sharesOf(treeIds = profiles.idsFollowedByAccount)
+                json(HttpStatusCode.OK, shares.sharesWithLeaves(shares = followed, leaves = leaves) { embeddedLeaf(it, request) })
+            }
+
+            "profiles" -> {
+                with(profiles) { respondTo(request) }
+            }
+
+            "follows" -> {
+                with(profiles) { respondToFollows(request) }
+            }
+
+            else -> {
+                notFound(request.url.encodedPath)
+            }
+        }
+
+    private fun MockRequestHandleScope.respondToLeaves(request: HttpRequestData): HttpResponseData =
+        when (request.method) {
+            HttpMethod.Get -> {
+                val found = leaves.filter { it.matches(request, "id") && it.matches(request, "tree_id") }
+                json(HttpStatusCode.OK, JsonArray(found.map { withLikesAndShares(leaf = it, request = request) }))
+            }
+
+            HttpMethod.Post -> {
+                val grown = grow(body = jsonBody(request).getValue("body").jsonPrimitive.content, treeId = TREE_ID)
+                json(HttpStatusCode.Created, JsonArray(listOf(grown)))
+            }
+
+            else -> {
+                notFound(request.url.encodedPath)
+            }
+        }
+
+    private fun withLikesAndShares(
+        leaf: JsonObject,
+        request: HttpRequestData,
+        path: String = "",
+    ): JsonObject =
+        shares.withShares(
+            leaf = likes.withLikes(leaf = leaf, request = request, viewerCondition = "${path}viewer_likes.tree_id"),
+            request = request,
+            viewerCondition = "${path}viewer_shares.tree_id",
+        )
+
+    private fun embeddedLeaf(
+        leaf: JsonObject,
+        request: HttpRequestData,
+    ): JsonObject = withLikesAndShares(leaf = leaf, request = request, path = "leaf.")
+}
 
 private fun emailIn(token: String): String {
     val payload = Base64.UrlSafe.withPadding(Base64.PaddingOption.ABSENT).decode(token.substringBefore("."))
@@ -294,7 +359,7 @@ private class FakeProfiles(
     private val anotherId: String,
 ) {
     private val profiles = mutableListOf<JsonObject>()
-    private val idsFollowedByAccount = mutableListOf<String>()
+    val idsFollowedByAccount = mutableListOf<String>()
 
     val handlesFollowedByAccount: List<String>
         get() = profilesFollowedByAccount().map { it.getValue("handle").jsonPrimitive.content }
@@ -315,6 +380,13 @@ private class FakeProfiles(
 
     fun plantAnotherTree(handle: String) {
         profiles.add(profile(id = anotherId, name = handle, handle = handle))
+    }
+
+    fun plantSharingTree(
+        id: String,
+        handle: String,
+    ) {
+        profiles.add(profile(id = id, name = handle, handle = handle))
     }
 
     fun isFree(handle: String): Boolean =
@@ -413,7 +485,7 @@ private class FakeLikes(
     fun withLikes(
         leaf: JsonObject,
         request: HttpRequestData,
-        viewerCondition: String = "viewer_likes.tree_id",
+        viewerCondition: String,
     ): JsonObject {
         val id = idOf(leaf)
         val likedByAccount = id in idsLikedByAccount
@@ -434,6 +506,7 @@ private class FakeLikes(
     fun MockRequestHandleScope.respondTo(
         request: HttpRequestData,
         leaves: List<JsonObject>,
+        embedded: (JsonObject, HttpRequestData) -> JsonObject,
     ): HttpResponseData =
         when (request.method) {
             HttpMethod.Get -> {
@@ -444,7 +517,7 @@ private class FakeLikes(
                     JsonArray(
                         liked.map { leaf ->
                             buildJsonObject {
-                                put("leaf", withLikes(leaf = leaf, request = request, viewerCondition = "leaf.viewer_likes.tree_id"))
+                                put("leaf", embedded(leaf, request))
                             }
                         },
                     ),
@@ -465,9 +538,119 @@ private class FakeLikes(
                 notFound(request.url.encodedPath)
             }
         }
-
-    private fun idOf(leaf: JsonObject): String = leaf.getValue("id").jsonPrimitive.content
 }
+
+private data class FakeShare(
+    val treeId: String,
+    val leafId: String,
+    val sharedAt: String,
+)
+
+private class FakeShares(
+    private val accountId: String,
+) {
+    private val shares = mutableListOf<FakeShare>()
+    private val uncountedSharesByLeafId = mutableMapOf<String, Int>()
+
+    fun start(
+        leaf: JsonObject,
+        sharesOfOthers: Int,
+        sharedByAccount: Boolean,
+    ) {
+        uncountedSharesByLeafId[idOf(leaf)] = sharesOfOthers
+        if (sharedByAccount) {
+            share(treeId = accountId, leaf = leaf)
+        }
+    }
+
+    fun share(
+        treeId: String,
+        leaf: JsonObject,
+    ) {
+        add(treeId = treeId, leafId = idOf(leaf))
+    }
+
+    fun sharesOf(treeIds: List<String>): List<FakeShare> = shares.filter { it.treeId in treeIds }
+
+    fun leavesSharedBy(
+        treeId: String,
+        leaves: List<JsonObject>,
+    ): List<JsonObject> = sharesOf(treeIds = listOf(treeId)).map { share -> leaves.first { idOf(it) == share.leafId } }
+
+    fun withShares(
+        leaf: JsonObject,
+        request: HttpRequestData,
+        viewerCondition: String,
+    ): JsonObject {
+        val id = idOf(leaf)
+        val sharesOfLeaf = shares.filter { it.leafId == id }
+        val viewerId = request.url.parameters[viewerCondition]?.removePrefix("eq.")
+        return buildJsonObject {
+            leaf.forEach { (column, value) -> put(column, value) }
+            putJsonArray("share_counts") {
+                add(buildJsonObject { put("count", (uncountedSharesByLeafId[id] ?: 0) + sharesOfLeaf.size) })
+            }
+            putJsonArray("viewer_shares") {
+                if (sharesOfLeaf.any { it.treeId == viewerId }) {
+                    add(buildJsonObject { put("leaf_id", id) })
+                }
+            }
+        }
+    }
+
+    fun sharesWithLeaves(
+        shares: List<FakeShare>,
+        leaves: List<JsonObject>,
+        embedded: (JsonObject) -> JsonObject,
+    ): JsonArray =
+        JsonArray(
+            shares.map { share ->
+                buildJsonObject {
+                    put("tree_id", share.treeId)
+                    put("shared_at", share.sharedAt)
+                    put("leaf", embedded(leaves.first { idOf(it) == share.leafId }))
+                }
+            },
+        )
+
+    fun MockRequestHandleScope.respondTo(
+        request: HttpRequestData,
+        leaves: List<JsonObject>,
+        embedded: (JsonObject, HttpRequestData) -> JsonObject,
+    ): HttpResponseData =
+        when (request.method) {
+            HttpMethod.Get -> {
+                val asked = sharesOf(treeIds = listOfNotNull(request.url.parameters["tree_id"]?.removePrefix("eq.")))
+                json(HttpStatusCode.OK, sharesWithLeaves(shares = asked, leaves = leaves) { embedded(it, request) })
+            }
+
+            HttpMethod.Post -> {
+                add(treeId = accountId, leafId = jsonBody(request).getValue("leaf_id").jsonPrimitive.content)
+                respond(content = "", status = HttpStatusCode.Created)
+            }
+
+            HttpMethod.Delete -> {
+                val leafId = request.url.parameters["leaf_id"]?.removePrefix("eq.")
+                shares.removeAll { it.treeId == accountId && it.leafId == leafId }
+                respond(content = "", status = HttpStatusCode.NoContent)
+            }
+
+            else -> {
+                notFound(request.url.encodedPath)
+            }
+        }
+
+    private fun add(
+        treeId: String,
+        leafId: String,
+    ) {
+        shares.add(0, FakeShare(treeId = treeId, leafId = leafId, sharedAt = Clock.System.now().toString()))
+    }
+}
+
+private fun bodyOf(leaf: JsonObject): String = leaf.getValue("body").jsonPrimitive.content
+
+private fun idOf(leaf: JsonObject): String = leaf.getValue("id").jsonPrimitive.content
 
 private fun JsonObject.matches(
     request: HttpRequestData,

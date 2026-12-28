@@ -27,8 +27,6 @@ import androidx.compose.ui.unit.sp
 import dev.yuyuyuyuyu.leafarium.data.Leaf
 import dev.yuyuyuyuyu.leafarium.data.Leafarium
 import dev.yuyuyuyuyu.leafarium.data.Lookup
-import dev.yuyuyuyuyu.leafarium.data.MyFollows
-import dev.yuyuyuyuyu.leafarium.data.MyLikes
 import dev.yuyuyuyuyu.leafarium.data.Tree
 import dev.yuyuyuyuyu.leafarium.theme.LeafariumColors
 import dev.yuyuyuyuyu.leafarium.ui.editor.LeafTextField
@@ -71,8 +69,7 @@ fun LeafScreen(
                     LeafDetail(
                         leaf = lookup.value,
                         me = me,
-                        myFollows = leafarium.myFollows,
-                        myLikes = leafarium.myLikes,
+                        leafarium = leafarium,
                         navigator = navigator,
                     )
                 }
@@ -86,8 +83,7 @@ fun LeafScreen(
 private fun LeafDetail(
     leaf: Leaf,
     me: Tree,
-    myFollows: MyFollows,
-    myLikes: MyLikes,
+    leafarium: Leafarium,
     navigator: Navigator,
 ) {
     Column(
@@ -107,18 +103,18 @@ private fun LeafDetail(
                 }
             }
             if (leaf.tree != me) {
-                FollowButton(tree = leaf.tree, myFollows = myFollows, navigator = navigator)
+                FollowButton(tree = leaf.tree, myFollows = leafarium.myFollows, navigator = navigator)
             }
         }
         LeafBody(leaf.body, textStyle = MaterialTheme.typography.bodyLarge.copy(fontSize = 19.sp, lineHeight = 29.sp))
         Text(leaf.grownAtLabel, style = MaterialTheme.typography.bodyMedium, color = LeafariumColors.Muted)
         HorizontalDivider(color = LeafariumColors.Line)
         Row(horizontalArrangement = Arrangement.spacedBy(20.dp)) {
-            LeafStat(leaf.shareCount, "Shares")
-            LeafStat(myLikes.likeCountOf(leaf), "Likes")
+            LeafStat(leafarium.myShares.shareCountOf(leaf), "Shares")
+            LeafStat(leafarium.myLikes.likeCountOf(leaf), "Likes")
         }
         HorizontalDivider(color = LeafariumColors.Line)
-        LeafActions(leaf = leaf, myLikes = myLikes, navigator = navigator, onReply = {})
+        LeafActions(leaf = leaf, leafarium = leafarium, navigator = navigator, onReply = {})
     }
     HorizontalDivider(color = LeafariumColors.Line, modifier = Modifier.padding(top = 4.dp))
 }

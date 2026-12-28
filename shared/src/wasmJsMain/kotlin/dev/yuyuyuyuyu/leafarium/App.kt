@@ -46,10 +46,7 @@ fun App(supabase: SupabaseClient) {
         val leafarium = remember(supabase) { Leafarium(supabase) }
         val myAccount = leafarium.myAccount
         val myLeaves = leafarium.myLeaves
-        val myFollows = leafarium.myFollows
-        LaunchedEffect(myAccount) { myAccount.followSession() }
-        LaunchedEffect(myLeaves, myAccount.email, myAccount.me) { myLeaves.load() }
-        LaunchedEffect(myFollows, myAccount.email) { myFollows.load() }
+        FollowAccount(leafarium)
         var backStack by remember { mutableStateOf(listOf<Screen>(Screen.Forest)) }
         var writingLeaf by remember { mutableStateOf(false) }
         var authScreen by remember { mutableStateOf<AuthScreen?>(null) }
@@ -100,6 +97,15 @@ fun App(supabase: SupabaseClient) {
             NewLeafDialog(me = myLeaves.tree, onPost = myLeaves::post, onDismiss = { writingLeaf = false })
         }
     }
+}
+
+@Composable
+private fun FollowAccount(leafarium: Leafarium) {
+    val myAccount = leafarium.myAccount
+    LaunchedEffect(leafarium) { myAccount.followSession() }
+    LaunchedEffect(leafarium, myAccount.email, myAccount.me) { leafarium.myLeaves.load() }
+    LaunchedEffect(leafarium, myAccount.email) { leafarium.myFollows.load() }
+    LaunchedEffect(leafarium, myAccount.profile) { leafarium.myShares.load() }
 }
 
 private val Destination.screen: Screen
