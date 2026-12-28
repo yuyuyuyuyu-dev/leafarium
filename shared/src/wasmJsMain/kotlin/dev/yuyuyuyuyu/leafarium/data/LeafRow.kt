@@ -32,7 +32,8 @@ internal fun LeafRow.toLeaf(
         id = id,
         tree = tree,
         grownAgo = (now - grown).ago(),
-        grownAt = grown.toLocalDateTime(TimeZone.currentSystemDefault()).format(grownAtFormat),
+        grownAt = grown,
+        grownAtLabel = grown.toLocalDateTime(TimeZone.currentSystemDefault()).format(grownAtLabelFormat),
         body = body,
         replyCount = 0,
         shareCount = 0,
@@ -48,7 +49,7 @@ private fun Duration.ago(): String =
         else -> "${inWholeDays}d"
     }
 
-private val grownAtFormat =
+private val grownAtLabelFormat =
     LocalDateTime.Format {
         amPmHour(Padding.NONE)
         char(':')

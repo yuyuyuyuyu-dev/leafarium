@@ -7,20 +7,23 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import dev.yuyuyuyuyu.leafarium.data.MyLeaves
+import dev.yuyuyuyuyu.leafarium.data.Leafarium
 import dev.yuyuyuyuyu.leafarium.ui.editor.ForestComposer
 import dev.yuyuyuyuyu.leafarium.ui.leaf.LeafItem
 import dev.yuyuyuyuyu.leafarium.ui.navigation.Navigator
 
 @Composable
 fun ForestScreen(
+    leafarium: Leafarium,
     navigator: Navigator,
-    myLeaves: MyLeaves,
     compact: Boolean,
     modifier: Modifier = Modifier,
 ) {
+    val myLeaves = leafarium.myLeaves
+    val forest = leafarium.forest
+    LaunchedEffect(forest, leafarium.myFollows.followedTrees) { forest.loadFollowedLeaves() }
     val listState = rememberLazyListState()
-    val newest = myLeaves.leaves.firstOrNull()?.id
+    val newest = forest.leaves.firstOrNull()?.id
     LaunchedEffect(newest) {
         if (newest != null) {
             listState.scrollToItem(0)
@@ -31,10 +34,10 @@ fun ForestScreen(
             item { ScreenHeader(title = "Forest", subtitle = "Leaves from the Trees you follow") }
             item { ForestComposer(me = myLeaves.tree, onPost = myLeaves::post) }
         }
-        if (myLeaves.leaves.isEmpty()) {
+        if (forest.leaves.isEmpty()) {
             item { EmptyState("No Leaves here yet.") }
         }
-        items(myLeaves.leaves, key = { it.id }) { leaf ->
+        items(forest.leaves, key = { it.id }) { leaf ->
             LeafItem(leaf, navigator, horizontalPadding = if (compact) 16.dp else 24.dp)
         }
     }

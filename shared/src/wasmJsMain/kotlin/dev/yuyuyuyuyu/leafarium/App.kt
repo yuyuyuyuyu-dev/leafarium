@@ -195,7 +195,7 @@ private fun ScreenContent(
 ) {
     when (screen) {
         Screen.Forest -> {
-            ForestScreen(navigator = navigator, myLeaves = leafarium.myLeaves, compact = compact, modifier = modifier)
+            ForestScreen(leafarium = leafarium, navigator = navigator, compact = compact, modifier = modifier)
         }
 
         Screen.Search -> {

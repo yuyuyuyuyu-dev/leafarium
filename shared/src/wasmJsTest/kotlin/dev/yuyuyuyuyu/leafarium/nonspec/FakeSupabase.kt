@@ -95,6 +95,10 @@ class FakeSupabase {
                 handleLeaves(request)
             }
 
+            path == "/rest/v1/followed_leaves" -> {
+                json(HttpStatusCode.OK, JsonArray(profiles.leavesFollowedByAccount(leaves = rows)))
+            }
+
             path == "/rest/v1/profiles" -> {
                 with(profiles) { respondTo(request) }
             }
@@ -279,6 +283,9 @@ private class FakeProfiles(
 
     val handlesFollowedByAccount: List<String>
         get() = profilesFollowedByAccount().map { it.getValue("handle").jsonPrimitive.content }
+
+    fun leavesFollowedByAccount(leaves: List<JsonObject>): List<JsonObject> =
+        leaves.filter { it.getValue("tree_id").jsonPrimitive.content in idsFollowedByAccount }
 
     fun follow(treeId: String) {
         idsFollowedByAccount.add(treeId)
