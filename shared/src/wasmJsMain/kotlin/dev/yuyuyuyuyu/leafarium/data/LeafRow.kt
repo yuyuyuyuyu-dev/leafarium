@@ -25,6 +25,8 @@ internal data class LeafRow(
     @SerialName("grown_at") val grownAt: String,
     @SerialName("like_counts") val likeCounts: List<CountRow> = emptyList(),
     @SerialName("viewer_likes") val viewerLikes: List<ViewerLikeRow> = emptyList(),
+    @SerialName("share_counts") val shareCounts: List<CountRow> = emptyList(),
+    @SerialName("viewer_shares") val viewerShares: List<ViewerShareRow> = emptyList(),
 )
 
 @Serializable
@@ -32,28 +34,45 @@ internal data class ViewerLikeRow(
     @SerialName("leaf_id") val leafId: String,
 )
 
-private const val LEAF_WITH_LIKES = "*,like_counts:likes(count),viewer_likes:likes(leaf_id)"
+@Serializable
+internal data class ViewerShareRow(
+    @SerialName("leaf_id") val leafId: String,
+)
 
-internal val leafColumns = Columns.raw(LEAF_WITH_LIKES)
+@Serializable
+internal data class SharedLeafRow(
+    @SerialName("tree_id") val sharerId: String,
+    @SerialName("shared_at") val sharedAt: String,
+    val leaf: LeafRow,
+)
 
-internal val likedLeafColumns = Columns.raw("leaf:leaves($LEAF_WITH_LIKES)")
+private const val LEAF_WITH_LIKES_AND_SHARES =
+    "*,like_counts:likes(count),viewer_likes:likes(leaf_id),share_counts:shares(count),viewer_shares:shares(leaf_id)"
 
-internal fun PostgrestFilterBuilder.keepViewerLikesOf(viewerId: String?) {
-    keepLikesOf(viewerId = viewerId, likes = "viewer_likes")
+internal val leafColumns = Columns.raw(LEAF_WITH_LIKES_AND_SHARES)
+
+internal val likedLeafColumns = Columns.raw("leaf:leaves($LEAF_WITH_LIKES_AND_SHARES)")
+
+internal val sharedLeafColumns = Columns.raw("tree_id,shared_at,leaf:leaves($LEAF_WITH_LIKES_AND_SHARES)")
+
+internal fun PostgrestFilterBuilder.keepViewerLikesAndSharesOf(viewerId: String?) {
+    keepRowsOf(viewerId = viewerId, relation = "viewer_likes")
+    keepRowsOf(viewerId = viewerId, relation = "viewer_shares")
 }
 
-internal fun PostgrestFilterBuilder.keepViewerLikesOnLikedLeavesOf(viewerId: String?) {
-    keepLikesOf(viewerId = viewerId, likes = "leaf.viewer_likes")
+internal fun PostgrestFilterBuilder.keepViewerLikesAndSharesOnEmbeddedLeavesOf(viewerId: String?) {
+    keepRowsOf(viewerId = viewerId, relation = "leaf.viewer_likes")
+    keepRowsOf(viewerId = viewerId, relation = "leaf.viewer_shares")
 }
 
-private fun PostgrestFilterBuilder.keepLikesOf(
+private fun PostgrestFilterBuilder.keepRowsOf(
     viewerId: String?,
-    likes: String,
+    relation: String,
 ) {
     if (viewerId == null) {
-        exact("$likes.tree_id", null)
+        exact("$relation.tree_id", null)
     } else {
-        eq("$likes.tree_id", viewerId)
+        eq("$relation.tree_id", viewerId)
     }
 }
 
@@ -70,9 +89,10 @@ internal fun LeafRow.toLeaf(
         grownAtLabel = grown.toLocalDateTime(TimeZone.currentSystemDefault()).format(grownAtLabelFormat),
         body = body,
         replyCount = 0,
-        shareCount = 0,
+        shareCount = shareCounts.sumOf { it.count },
         likeCount = likeCounts.sumOf { it.count },
         liked = viewerLikes.isNotEmpty(),
+        shared = viewerShares.isNotEmpty(),
     )
 }
 

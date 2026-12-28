@@ -14,28 +14,35 @@ class Forest(
     private val supabase: SupabaseClient,
     private val myLeaves: MyLeaves,
     private val myFollows: MyFollows,
+    private val sharedLeaves: SharedLeaves,
 ) {
-    val leaves: List<Leaf> by derivedStateOf {
-        (myLeaves.leaves + followedLeaves.filter { myFollows.isFollowing(it.tree) == true })
-            .sortedByDescending { it.grownAt }
+    val entries: List<LeafEntry> by derivedStateOf {
+        val grown = myLeaves.leaves + followedLeaves.filter { myFollows.isFollowing(it.tree) == true }
+        val shared = leavesSharedByFollowed.filter { entry -> entry.share?.let { myFollows.isFollowing(it.sharedBy) } == true }
+        (shared + grown.map { LeafEntry(leaf = it) }).newestOfEachLeaf()
     }
 
     private var followedLeaves by mutableStateOf(emptyList<Leaf>())
 
-    suspend fun loadFollowedLeaves() {
-        val followedTreesById = myFollows.followedTrees.orEmpty().associateBy { it.id }
-        if (followedTreesById.isEmpty()) return
-        reaching {
-            followedLeaves =
-                supabase
-                    .from("followed_leaves")
-                    .select(leafColumns) {
-                        filter { keepViewerLikesOf(viewerId = supabase.auth.currentUserOrNull()?.id) }
-                        order("grown_at", Order.DESCENDING)
-                    }.decodeList<LeafRow>()
-                    .mapNotNull { row ->
-                        followedTreesById[row.treeId]?.let { tree -> row.toLeaf(now = Clock.System.now(), tree = tree) }
-                    }
-        }
+    private var leavesSharedByFollowed by mutableStateOf(emptyList<LeafEntry>())
+
+    suspend fun loadFromFollowedTrees() {
+        val followedTrees = myFollows.followedTrees.orEmpty()
+        if (followedTrees.isEmpty()) return
+        reaching { loadFollowedLeaves(followedTreesById = followedTrees.associateBy { it.id }) }
+        reaching { leavesSharedByFollowed = sharedLeaves.sharedByFollowed(followedTrees = followedTrees) }
+    }
+
+    private suspend fun loadFollowedLeaves(followedTreesById: Map<String, Tree>) {
+        followedLeaves =
+            supabase
+                .from("followed_leaves")
+                .select(leafColumns) {
+                    filter { keepViewerLikesAndSharesOf(viewerId = supabase.auth.currentUserOrNull()?.id) }
+                    order("grown_at", Order.DESCENDING)
+                }.decodeList<LeafRow>()
+                .mapNotNull { row ->
+                    followedTreesById[row.treeId]?.let { tree -> row.toLeaf(now = Clock.System.now(), tree = tree) }
+                }
     }
 }

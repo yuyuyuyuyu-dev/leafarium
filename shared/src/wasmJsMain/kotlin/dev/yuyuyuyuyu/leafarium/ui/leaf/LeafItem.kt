@@ -7,11 +7,16 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Repeat
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.Role
@@ -19,19 +24,22 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import dev.yuyuyuyuyu.leafarium.data.Leaf
-import dev.yuyuyuyuyu.leafarium.data.MyLikes
+import dev.yuyuyuyuyu.leafarium.data.LeafEntry
+import dev.yuyuyuyuyu.leafarium.data.Leafarium
+import dev.yuyuyuyuyu.leafarium.data.Tree
 import dev.yuyuyuyuyu.leafarium.theme.LeafariumColors
 import dev.yuyuyuyuyu.leafarium.ui.navigation.Navigator
 import dev.yuyuyuyuyu.leafarium.ui.tree.Avatar
 
 @Composable
 fun LeafItem(
-    leaf: Leaf,
-    myLikes: MyLikes,
+    entry: LeafEntry,
+    leafarium: Leafarium,
     navigator: Navigator,
     modifier: Modifier = Modifier,
     horizontalPadding: Dp = 24.dp,
 ) {
+    val leaf = entry.leaf
     Column(modifier.fillMaxWidth()) {
         Row(
             modifier =
@@ -49,12 +57,28 @@ fun LeafItem(
                         .clickable(onClickLabel = "Open ${leaf.tree.name}'s Tree") { navigator.openTree(leaf.tree.handle) },
             )
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                entry.share?.let { SharedByLine(sharedBy = it.sharedBy, navigator = navigator) }
                 LeafByline(leaf, navigator)
                 LeafBody(leaf.body)
-                LeafActions(leaf = leaf, myLikes = myLikes, navigator = navigator, onReply = { navigator.openLeaf(leaf.id) })
+                LeafActions(leaf = leaf, leafarium = leafarium, navigator = navigator, onReply = { navigator.openLeaf(leaf.id) })
             }
         }
         HorizontalDivider(color = LeafariumColors.Line)
+    }
+}
+
+@Composable
+private fun SharedByLine(
+    sharedBy: Tree,
+    navigator: Navigator,
+) {
+    Row(
+        modifier = Modifier.clickable(onClickLabel = "Open ${sharedBy.name}'s Tree") { navigator.openTree(sharedBy.handle) },
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Icon(Icons.Rounded.Repeat, contentDescription = null, tint = LeafariumColors.Muted, modifier = Modifier.size(16.dp))
+        Text("Shared by ${sharedBy.name}", style = MaterialTheme.typography.bodySmall, color = LeafariumColors.Muted)
     }
 }
 

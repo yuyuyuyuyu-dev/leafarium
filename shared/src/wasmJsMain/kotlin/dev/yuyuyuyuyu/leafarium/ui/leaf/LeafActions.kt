@@ -31,7 +31,9 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import dev.yuyuyuyuyu.leafarium.data.Leaf
+import dev.yuyuyuyuyu.leafarium.data.Leafarium
 import dev.yuyuyuyuyu.leafarium.data.MyLikes
+import dev.yuyuyuyuyu.leafarium.data.MyShares
 import dev.yuyuyuyuyu.leafarium.theme.LeafariumColors
 import dev.yuyuyuyuyu.leafarium.ui.navigation.Navigator
 import kotlinx.coroutines.launch
@@ -39,12 +41,11 @@ import kotlinx.coroutines.launch
 @Composable
 fun LeafActions(
     leaf: Leaf,
-    myLikes: MyLikes,
+    leafarium: Leafarium,
     navigator: Navigator,
     onReply: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    var shared by remember(leaf.id) { mutableStateOf(leaf.shared) }
     Row(modifier.offset(x = (-8).dp), horizontalArrangement = Arrangement.spacedBy(24.dp)) {
         LeafAction(
             icon = Icons.Rounded.ChatBubbleOutline,
@@ -53,14 +54,48 @@ fun LeafActions(
             active = false,
             modifier = Modifier.clickable(onClick = onReply),
         )
+        ShareAction(leaf = leaf, myShares = leafarium.myShares, navigator = navigator)
+        LikeAction(leaf = leaf, myLikes = leafarium.myLikes, navigator = navigator)
+    }
+}
+
+@Composable
+private fun ShareAction(
+    leaf: Leaf,
+    myShares: MyShares,
+    navigator: Navigator,
+) {
+    val shared = myShares.isShared(leaf)
+    val scope = rememberCoroutineScope()
+    var changing by remember(leaf.id) { mutableStateOf(false) }
+    var failed by remember(leaf.id) { mutableStateOf(false) }
+    Row(verticalAlignment = Alignment.CenterVertically) {
         LeafAction(
             icon = Icons.Rounded.Repeat,
             label = "Share to your Tree",
-            count = leaf.shareCount - (if (leaf.shared) 1 else 0) + (if (shared) 1 else 0),
+            count = myShares.shareCountOf(leaf),
             active = shared,
-            modifier = Modifier.toggleable(value = shared, role = Role.Checkbox) { shared = it },
+            modifier =
+                Modifier.toggleable(value = shared, role = Role.Checkbox) { wanted ->
+                    if (!myShares.signedIn) {
+                        navigator.signIn()
+                    } else if (!changing) {
+                        changing = true
+                        scope.launch {
+                            val changed = if (wanted) myShares.share(leaf) else myShares.unshare(leaf)
+                            failed = !changed
+                            changing = false
+                        }
+                    }
+                },
         )
-        LikeAction(leaf = leaf, myLikes = myLikes, navigator = navigator)
+        if (failed) {
+            Text(
+                text = if (shared) "Could not unshare. Try again." else "Could not share. Try again.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.error,
+            )
+        }
     }
 }
 
