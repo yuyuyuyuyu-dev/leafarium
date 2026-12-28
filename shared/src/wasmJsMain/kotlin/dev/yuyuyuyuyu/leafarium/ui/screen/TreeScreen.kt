@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
@@ -25,7 +26,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -35,8 +35,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.yuyuyuyuyu.leafarium.data.FollowCounts
+import dev.yuyuyuyuyu.leafarium.data.Leaf
 import dev.yuyuyuyuyu.leafarium.data.Leafarium
 import dev.yuyuyuyuyu.leafarium.data.Lookup
+import dev.yuyuyuyuyu.leafarium.data.MyLikes
 import dev.yuyuyuyuyu.leafarium.data.Tree
 import dev.yuyuyuyuyu.leafarium.data.VisitedTree
 import dev.yuyuyuyuyu.leafarium.theme.LeafariumColors
@@ -46,7 +48,13 @@ import dev.yuyuyuyuyu.leafarium.ui.navigation.Navigator
 import dev.yuyuyuyuyu.leafarium.ui.tree.Avatar
 import dev.yuyuyuyuyu.leafarium.ui.tree.FollowButton
 
-private val treeSections = listOf("Leaves", "Replies", "Likes")
+private enum class TreeSection(
+    val title: String,
+) {
+    Leaves("Leaves"),
+    Replies("Replies"),
+    Likes("Likes"),
+}
 
 @Composable
 fun TreeScreen(
@@ -61,11 +69,12 @@ fun TreeScreen(
         if (mine) {
             Lookup.Found(VisitedTree(tree = myLeaves.tree, leaves = myLeaves.leaves))
         } else {
-            rememberLookup(handle) { leafarium.trees.visit(handle = it) }
+            rememberLookup(key = handle, viewer = leafarium.myAccount.email) { leafarium.trees.visit(handle = it) }
         }
     val visited = (lookup as? Lookup.Found)?.value
     val followCounts = visited?.let { rememberFollowCounts(tree = it.tree, leafarium = leafarium) }
-    var section by remember(handle) { mutableIntStateOf(0) }
+    var section by remember(handle) { mutableStateOf(TreeSection.Leaves) }
+    val sectionLeaves = visited?.let { rememberLeavesIn(section = section, visited = it, leafarium = leafarium) }
     LazyColumn(modifier) {
         item {
             ScreenHeader(
@@ -99,11 +108,59 @@ fun TreeScreen(
                     }
                 }
                 item { TreeSectionTabs(selected = section, onSelect = { section = it }) }
-                val leaves = if (section == 0) lookup.value.leaves else emptyList()
-                if (leaves.isEmpty()) {
-                    item { EmptyState("No ${treeSections[section].lowercase()} here yet.") }
+                sectionLeaves?.let {
+                    leavesIn(section = section, lookup = it, myLikes = leafarium.myLikes, navigator = navigator)
                 }
-                items(leaves, key = { it.id }) { leaf -> LeafItem(leaf, navigator) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun rememberLeavesIn(
+    section: TreeSection,
+    visited: VisitedTree,
+    leafarium: Leafarium,
+): Lookup<List<Leaf>> =
+    when (section) {
+        TreeSection.Leaves -> {
+            Lookup.Found(visited.leaves)
+        }
+
+        TreeSection.Replies -> {
+            Lookup.Found(emptyList())
+        }
+
+        TreeSection.Likes -> {
+            if (visited.tree.id.isEmpty()) {
+                Lookup.Found(emptyList())
+            } else {
+                rememberLookup(key = visited.tree.id, viewer = leafarium.myAccount.email) {
+                    leafarium.trees.leavesLikedBy(tree = visited.tree)
+                }
+            }
+        }
+    }
+
+private fun LazyListScope.leavesIn(
+    section: TreeSection,
+    lookup: Lookup<List<Leaf>>,
+    myLikes: MyLikes,
+    navigator: Navigator,
+) {
+    when (lookup) {
+        Lookup.InProgress -> {}
+
+        Lookup.Missing, Lookup.Failed -> {
+            item { EmptyState("${section.title} could not be loaded. Try again later.") }
+        }
+
+        is Lookup.Found -> {
+            if (lookup.value.isEmpty()) {
+                item { EmptyState("No ${section.title.lowercase()} here yet.") }
+            }
+            items(lookup.value, key = { it.id }) { leaf ->
+                LeafItem(leaf = leaf, myLikes = myLikes, navigator = navigator)
             }
         }
     }
@@ -125,15 +182,15 @@ private fun rememberFollowCounts(
 
 @Composable
 private fun TreeSectionTabs(
-    selected: Int,
-    onSelect: (Int) -> Unit,
+    selected: TreeSection,
+    onSelect: (TreeSection) -> Unit,
 ) {
-    PrimaryTabRow(selectedTabIndex = selected, containerColor = LeafariumColors.Surface, contentColor = LeafariumColors.Ink) {
-        treeSections.forEachIndexed { index, title ->
+    PrimaryTabRow(selectedTabIndex = selected.ordinal, containerColor = LeafariumColors.Surface, contentColor = LeafariumColors.Ink) {
+        TreeSection.entries.forEach { section ->
             Tab(
-                selected = selected == index,
-                onClick = { onSelect(index) },
-                text = { Text(title, fontWeight = if (selected == index) FontWeight.Bold else FontWeight.Medium) },
+                selected = selected == section,
+                onClick = { onSelect(section) },
+                text = { Text(section.title, fontWeight = if (selected == section) FontWeight.Bold else FontWeight.Medium) },
                 unselectedContentColor = LeafariumColors.Muted,
             )
         }

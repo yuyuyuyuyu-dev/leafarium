@@ -26,8 +26,11 @@ class MyLeaves(
             leaves =
                 supabase
                     .from("leaves")
-                    .select {
-                        filter { eq("tree_id", tree) }
+                    .select(leafColumns) {
+                        filter {
+                            eq("tree_id", tree)
+                            keepViewerLikesOf(viewerId = tree)
+                        }
                         order("grown_at", Order.DESCENDING)
                     }.decodeList<LeafRow>()
                     .map { it.toLeaf(now = Clock.System.now(), tree = myAccount.me) }

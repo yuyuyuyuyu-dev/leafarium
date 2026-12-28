@@ -12,6 +12,6 @@ data class Leaf(
     val replyCount: Int,
     val shareCount: Int,
     val likeCount: Int,
-    val liked: Boolean = false,
+    val liked: Boolean,
     val shared: Boolean = false,
 )

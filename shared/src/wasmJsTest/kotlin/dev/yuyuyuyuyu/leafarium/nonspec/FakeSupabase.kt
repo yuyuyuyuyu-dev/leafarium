@@ -33,6 +33,8 @@ class FakeSupabase {
     val linksSentTo = mutableListOf<String>()
     val handlesFollowedByAccount: List<String>
         get() = profiles.handlesFollowedByAccount
+    val leavesLikedByAccount: List<String>
+        get() = likes.leavesLikedByAccount(leaves = rows).map { it.getValue("body").jsonPrimitive.content }
     var accountEmail: String? = null
     var reachable = true
     var signUpLinksExpired = false
@@ -48,14 +50,21 @@ class FakeSupabase {
 
     private val rows = mutableListOf<JsonObject>()
     private val profiles = FakeProfiles(accountId = ACCOUNT_ID, anotherId = ANOTHER_ID)
+    private val likes = FakeLikes(accountId = ACCOUNT_ID)
 
     fun grow(body: String) {
         rows.add(0, row(body = body, treeId = TREE_ID))
         leaves.add(body)
     }
 
-    fun growOnAnotherTree(body: String) {
-        rows.add(0, row(body = body, treeId = ANOTHER_ID))
+    fun growOnAnotherTree(
+        body: String,
+        likesOfOthers: Int = 0,
+        likedByAccount: Boolean = false,
+    ) {
+        val leaf = row(body = body, treeId = ANOTHER_ID)
+        rows.add(0, leaf)
+        likes.start(leaf = leaf, likesOfOthers = likesOfOthers, likedByAccount = likedByAccount)
     }
 
     fun plantAccountTree(
@@ -96,7 +105,12 @@ class FakeSupabase {
             }
 
             path == "/rest/v1/followed_leaves" -> {
-                json(HttpStatusCode.OK, JsonArray(profiles.leavesFollowedByAccount(leaves = rows)))
+                val followed = profiles.leavesFollowedByAccount(leaves = rows)
+                json(HttpStatusCode.OK, JsonArray(followed.map { likes.withLikes(leaf = it, request = request) }))
+            }
+
+            path == "/rest/v1/likes" -> {
+                with(likes) { respondTo(request = request, leaves = rows) }
             }
 
             path == "/rest/v1/profiles" -> {
@@ -186,7 +200,8 @@ class FakeSupabase {
     private fun MockRequestHandleScope.handleLeaves(request: HttpRequestData): HttpResponseData =
         when (request.method) {
             HttpMethod.Get -> {
-                json(HttpStatusCode.OK, JsonArray(rows.filter { it.matches(request, "id") && it.matches(request, "tree_id") }))
+                val found = rows.filter { it.matches(request, "id") && it.matches(request, "tree_id") }
+                json(HttpStatusCode.OK, JsonArray(found.map { likes.withLikes(leaf = it, request = request) }))
             }
 
             HttpMethod.Post -> {
@@ -375,6 +390,85 @@ private class FakeProfiles(
         }
 }
 
+private class FakeLikes(
+    private val accountId: String,
+) {
+    private val idsLikedByAccount = mutableListOf<String>()
+    private val likesOfOthersByLeafId = mutableMapOf<String, Int>()
+
+    fun start(
+        leaf: JsonObject,
+        likesOfOthers: Int,
+        likedByAccount: Boolean,
+    ) {
+        likesOfOthersByLeafId[idOf(leaf)] = likesOfOthers
+        if (likedByAccount) {
+            idsLikedByAccount.add(0, idOf(leaf))
+        }
+    }
+
+    fun leavesLikedByAccount(leaves: List<JsonObject>): List<JsonObject> =
+        idsLikedByAccount.map { likedId -> leaves.first { idOf(it) == likedId } }
+
+    fun withLikes(
+        leaf: JsonObject,
+        request: HttpRequestData,
+        viewerCondition: String = "viewer_likes.tree_id",
+    ): JsonObject {
+        val id = idOf(leaf)
+        val likedByAccount = id in idsLikedByAccount
+        val viewedByAccount = request.url.parameters[viewerCondition] == "eq.$accountId"
+        return buildJsonObject {
+            leaf.forEach { (column, value) -> put(column, value) }
+            putJsonArray("like_counts") {
+                add(buildJsonObject { put("count", (likesOfOthersByLeafId[id] ?: 0) + (if (likedByAccount) 1 else 0)) })
+            }
+            putJsonArray("viewer_likes") {
+                if (likedByAccount && viewedByAccount) {
+                    add(buildJsonObject { put("leaf_id", id) })
+                }
+            }
+        }
+    }
+
+    fun MockRequestHandleScope.respondTo(
+        request: HttpRequestData,
+        leaves: List<JsonObject>,
+    ): HttpResponseData =
+        when (request.method) {
+            HttpMethod.Get -> {
+                val askedForAccount = request.url.parameters["tree_id"] == "eq.$accountId"
+                val liked = if (askedForAccount) leavesLikedByAccount(leaves) else emptyList()
+                json(
+                    HttpStatusCode.OK,
+                    JsonArray(
+                        liked.map { leaf ->
+                            buildJsonObject {
+                                put("leaf", withLikes(leaf = leaf, request = request, viewerCondition = "leaf.viewer_likes.tree_id"))
+                            }
+                        },
+                    ),
+                )
+            }
+
+            HttpMethod.Post -> {
+                idsLikedByAccount.add(0, jsonBody(request).getValue("leaf_id").jsonPrimitive.content)
+                respond(content = "", status = HttpStatusCode.Created)
+            }
+
+            HttpMethod.Delete -> {
+                idsLikedByAccount.remove(request.url.parameters["leaf_id"]?.removePrefix("eq."))
+                respond(content = "", status = HttpStatusCode.NoContent)
+            }
+
+            else -> {
+                notFound(request.url.encodedPath)
+            }
+        }
+
+    private fun idOf(leaf: JsonObject): String = leaf.getValue("id").jsonPrimitive.content
+}
+
 private fun JsonObject.matches(
     request: HttpRequestData,
     column: String,
@@ -384,6 +478,7 @@ private fun JsonObject.matches(
         when (condition.substringBefore(".")) {
             "eq" -> value == condition.substringAfter(".")
             "neq" -> value != condition.substringAfter(".")
+            "in" -> value in condition.substringAfter("(").substringBefore(")").split(",")
             else -> error("The fake does not know the condition $condition")
         }
     }

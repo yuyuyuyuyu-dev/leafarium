@@ -38,7 +38,12 @@ fun ForestScreen(
             item { EmptyState("No Leaves here yet.") }
         }
         items(forest.leaves, key = { it.id }) { leaf ->
-            LeafItem(leaf, navigator, horizontalPadding = if (compact) 16.dp else 24.dp)
+            LeafItem(
+                leaf = leaf,
+                myLikes = leafarium.myLikes,
+                navigator = navigator,
+                horizontalPadding = if (compact) 16.dp else 24.dp,
+            )
         }
     }
 }
