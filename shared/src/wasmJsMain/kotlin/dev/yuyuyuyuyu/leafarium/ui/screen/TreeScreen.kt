@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
@@ -22,8 +23,10 @@ import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -31,9 +34,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import dev.yuyuyuyuyu.leafarium.data.MyLeaves
-import dev.yuyuyuyuyu.leafarium.sample.SampleForest
-import dev.yuyuyuyuyu.leafarium.sample.Tree
+import dev.yuyuyuyuyu.leafarium.data.FollowCounts
+import dev.yuyuyuyuyu.leafarium.data.Leafarium
+import dev.yuyuyuyuyu.leafarium.data.Lookup
+import dev.yuyuyuyuyu.leafarium.data.Tree
+import dev.yuyuyuyuyu.leafarium.data.VisitedTree
 import dev.yuyuyuyuyu.leafarium.theme.LeafariumColors
 import dev.yuyuyuyuyu.leafarium.ui.leaf.LeafBody
 import dev.yuyuyuyuyu.leafarium.ui.leaf.LeafItem
@@ -46,53 +51,100 @@ private val treeSections = listOf("Leaves", "Replies", "Likes")
 @Composable
 fun TreeScreen(
     handle: String,
-    myLeaves: MyLeaves,
+    leafarium: Leafarium,
     navigator: Navigator,
     modifier: Modifier = Modifier,
 ) {
+    val myLeaves = leafarium.myLeaves
     val mine = handle == myLeaves.tree.handle
-    val tree = if (mine) myLeaves.tree else SampleForest.trees[handle]
-    val grown = if (mine) myLeaves.leaves else SampleForest.leavesOf(handle)
-    val leafCount = if (mine) grown.size else tree?.leafCount
+    val lookup =
+        if (mine) {
+            Lookup.Found(VisitedTree(tree = myLeaves.tree, leaves = myLeaves.leaves))
+        } else {
+            rememberLookup(handle) { leafarium.trees.visit(handle = it) }
+        }
+    val visited = (lookup as? Lookup.Found)?.value
+    val followCounts = visited?.let { rememberFollowCounts(tree = it.tree, leafarium = leafarium) }
     var section by remember(handle) { mutableIntStateOf(0) }
     LazyColumn(modifier) {
         item {
             ScreenHeader(
-                title = tree?.name ?: "Tree",
-                subtitle = leafCount?.let { "$it Leaves" },
+                title = visited?.tree?.name ?: "Tree",
+                subtitle = visited?.let { "${it.leaves.size} Leaves" },
                 onBack = navigator.back,
                 divider = false,
             )
         }
-        if (tree == null) {
-            item { EmptyState("This Tree has not been planted.") }
-            return@LazyColumn
-        }
-        item { TreeProfile(tree = tree, mine = mine) }
-        item {
-            PrimaryTabRow(selectedTabIndex = section, containerColor = LeafariumColors.Surface, contentColor = LeafariumColors.Ink) {
-                treeSections.forEachIndexed { index, title ->
-                    Tab(
-                        selected = section == index,
-                        onClick = { section = index },
-                        text = { Text(title, fontWeight = if (section == index) FontWeight.Bold else FontWeight.Medium) },
-                        unselectedContentColor = LeafariumColors.Muted,
-                    )
+        when (lookup) {
+            Lookup.InProgress -> {}
+
+            Lookup.Missing -> {
+                item { EmptyState("This Tree has not been planted.") }
+            }
+
+            Lookup.Failed -> {
+                item { EmptyState("This Tree could not be loaded. Try again later.") }
+            }
+
+            is Lookup.Found -> {
+                item {
+                    TreeProfile(tree = lookup.value.tree, followCounts = followCounts) {
+                        if (!mine) {
+                            FollowButton(tree = lookup.value.tree, myFollows = leafarium.myFollows, navigator = navigator)
+                        } else if (lookup.value.tree.handle
+                                .isNotEmpty()
+                        ) {
+                            OutlinedButton(onClick = {}) { Text("Edit Tree", color = LeafariumColors.Ink) }
+                        }
+                    }
                 }
+                item { TreeSectionTabs(selected = section, onSelect = { section = it }) }
+                val leaves = if (section == 0) lookup.value.leaves else emptyList()
+                if (leaves.isEmpty()) {
+                    item { EmptyState("No ${treeSections[section].lowercase()} here yet.") }
+                }
+                items(leaves, key = { it.id }) { leaf -> LeafItem(leaf, navigator) }
             }
         }
-        val leaves = if (section == 0) grown else emptyList()
-        if (leaves.isEmpty()) {
-            item { EmptyState("No ${treeSections[section].lowercase()} here yet.") }
+    }
+}
+
+@Composable
+private fun rememberFollowCounts(
+    tree: Tree,
+    leafarium: Leafarium,
+): FollowCounts? {
+    var followCounts by remember(tree.id) { mutableStateOf<FollowCounts?>(null) }
+    LaunchedEffect(tree.id, leafarium.myFollows.followedTrees) {
+        if (tree.id.isNotEmpty()) {
+            leafarium.trees.followCountsOf(tree)?.let { followCounts = it }
         }
-        items(leaves, key = { it.id }) { leaf -> LeafItem(leaf, navigator) }
+    }
+    return followCounts
+}
+
+@Composable
+private fun TreeSectionTabs(
+    selected: Int,
+    onSelect: (Int) -> Unit,
+) {
+    PrimaryTabRow(selectedTabIndex = selected, containerColor = LeafariumColors.Surface, contentColor = LeafariumColors.Ink) {
+        treeSections.forEachIndexed { index, title ->
+            Tab(
+                selected = selected == index,
+                onClick = { onSelect(index) },
+                text = { Text(title, fontWeight = if (selected == index) FontWeight.Bold else FontWeight.Medium) },
+                unselectedContentColor = LeafariumColors.Muted,
+            )
+        }
     }
 }
 
 @Composable
 private fun TreeProfile(
     tree: Tree,
-    mine: Boolean,
+    followCounts: FollowCounts?,
+    action: @Composable () -> Unit,
 ) {
     Column {
         Box(Modifier.fillMaxWidth().height(160.dp).background(LeafariumColors.Banner)) {
@@ -108,27 +160,26 @@ private fun TreeProfile(
             )
         }
         Row(
-            modifier = Modifier.fillMaxWidth().height(60.dp).padding(horizontal = 24.dp),
+            modifier = Modifier.fillMaxWidth().heightIn(min = 60.dp).padding(horizontal = 24.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.End,
         ) {
-            if (!mine) {
-                FollowButton()
-            } else if (tree.handle.isNotEmpty()) {
-                OutlinedButton(onClick = {}) { Text("Edit Tree", color = LeafariumColors.Ink) }
-            }
+            action()
         }
         Column(
             modifier = Modifier.padding(start = 24.dp, end = 24.dp, top = 8.dp, bottom = 16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            TreeIdentity(tree)
+            TreeIdentity(tree = tree, followCounts = followCounts)
         }
     }
 }
 
 @Composable
-private fun TreeIdentity(tree: Tree) {
+private fun TreeIdentity(
+    tree: Tree,
+    followCounts: FollowCounts?,
+) {
     Column {
         Text(tree.name, style = MaterialTheme.typography.headlineSmall)
         if (tree.handle.isNotEmpty()) {
@@ -144,9 +195,11 @@ private fun TreeIdentity(tree: Tree) {
             Text("Planted in ${tree.plantedIn}", style = MaterialTheme.typography.bodyMedium, color = LeafariumColors.Muted)
         }
     }
-    Row(horizontalArrangement = Arrangement.spacedBy(20.dp)) {
-        TreeCount(tree.followingCount, "Following")
-        TreeCount(tree.followerCount, "Followers")
+    if (followCounts != null) {
+        Row(horizontalArrangement = Arrangement.spacedBy(20.dp)) {
+            TreeCount(followCounts.following, "Following")
+            TreeCount(followCounts.followers, "Followers")
+        }
     }
 }
 

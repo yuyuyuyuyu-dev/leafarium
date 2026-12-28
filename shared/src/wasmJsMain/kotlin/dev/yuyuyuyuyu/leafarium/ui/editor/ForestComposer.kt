@@ -23,7 +23,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import dev.yuyuyuyuyu.leafarium.sample.Tree
+import dev.yuyuyuyuyu.leafarium.data.Tree
 import dev.yuyuyuyuyu.leafarium.theme.LeafariumColors
 import dev.yuyuyuyuyu.leafarium.ui.tree.Avatar
 import kotlinx.coroutines.launch

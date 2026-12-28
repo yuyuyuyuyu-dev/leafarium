@@ -31,6 +31,8 @@ import kotlin.time.Clock
 class FakeSupabase {
     val leaves = mutableListOf<String>()
     val linksSentTo = mutableListOf<String>()
+    val handlesFollowedByAccount: List<String>
+        get() = profiles.handlesFollowedByAccount
     var accountEmail: String? = null
     var reachable = true
     var signUpLinksExpired = false
@@ -48,8 +50,12 @@ class FakeSupabase {
     private val profiles = FakeProfiles(accountId = ACCOUNT_ID, anotherId = ANOTHER_ID)
 
     fun grow(body: String) {
-        rows.add(0, row(body))
+        rows.add(0, row(body = body, treeId = TREE_ID))
         leaves.add(body)
+    }
+
+    fun growOnAnotherTree(body: String) {
+        rows.add(0, row(body = body, treeId = ANOTHER_ID))
     }
 
     fun plantAccountTree(
@@ -59,8 +65,14 @@ class FakeSupabase {
         profiles.plantAccountTree(name = name, handle = handle)
     }
 
-    fun plantAnotherTree(handle: String) {
+    fun plantAnotherTree(
+        handle: String,
+        followedByAccount: Boolean = false,
+    ) {
         profiles.plantAnotherTree(handle = handle)
+        if (followedByAccount) {
+            profiles.follow(treeId = ANOTHER_ID)
+        }
     }
 
     fun signUpTokenFor(email: String): String {
@@ -85,6 +97,10 @@ class FakeSupabase {
 
             path == "/rest/v1/profiles" -> {
                 with(profiles) { respondTo(request) }
+            }
+
+            path == "/rest/v1/follows" -> {
+                with(profiles) { respondToFollows(request) }
             }
 
             path == "/functions/v1/send-link" -> {
@@ -166,7 +182,7 @@ class FakeSupabase {
     private fun MockRequestHandleScope.handleLeaves(request: HttpRequestData): HttpResponseData =
         when (request.method) {
             HttpMethod.Get -> {
-                json(HttpStatusCode.OK, JsonArray(rows))
+                json(HttpStatusCode.OK, JsonArray(rows.filter { it.matches(request, "id") && it.matches(request, "tree_id") }))
             }
 
             HttpMethod.Post -> {
@@ -179,10 +195,13 @@ class FakeSupabase {
             }
         }
 
-    private fun row(body: String): JsonObject =
+    private fun row(
+        body: String,
+        treeId: String,
+    ): JsonObject =
         buildJsonObject {
             put("id", "leaf-${rows.size + 1}")
-            put("tree_id", TREE_ID)
+            put("tree_id", treeId)
             put("body", body)
             put(
                 "grown_at",
@@ -256,6 +275,14 @@ private class FakeProfiles(
     private val anotherId: String,
 ) {
     private val profiles = mutableListOf<JsonObject>()
+    private val idsFollowedByAccount = mutableListOf<String>()
+
+    val handlesFollowedByAccount: List<String>
+        get() = profilesFollowedByAccount().map { it.getValue("handle").jsonPrimitive.content }
+
+    fun follow(treeId: String) {
+        idsFollowedByAccount.add(treeId)
+    }
 
     fun plantAccountTree(
         name: String,
@@ -279,14 +306,54 @@ private class FakeProfiles(
     fun MockRequestHandleScope.respondTo(request: HttpRequestData): HttpResponseData =
         when (request.method) {
             HttpMethod.Get -> {
-                val id = request.url.parameters["id"]?.removePrefix("eq.")
-                json(HttpStatusCode.OK, JsonArray(profiles.filter { it.getValue("id").jsonPrimitive.content == id }))
+                val found =
+                    profiles
+                        .filter { it.matches(request, "id") && it.matches(request, "handle") }
+                        .filterNot { "my_follow" in request.url.parameters && it in profilesFollowedByAccount() }
+                val asksForCounts = "count" in request.url.parameters["select"].orEmpty()
+                json(HttpStatusCode.OK, JsonArray(if (asksForCounts) found.map(::followCounts) else found))
             }
 
             else -> {
                 notFound(request.url.encodedPath)
             }
         }
+
+    fun MockRequestHandleScope.respondToFollows(request: HttpRequestData): HttpResponseData =
+        when (request.method) {
+            HttpMethod.Get -> {
+                json(HttpStatusCode.OK, JsonArray(profilesFollowedByAccount().map { buildJsonObject { put("followed", it) } }))
+            }
+
+            HttpMethod.Post -> {
+                follow(treeId = jsonBody(request).getValue("followed_id").jsonPrimitive.content)
+                respond(content = "", status = HttpStatusCode.Created)
+            }
+
+            HttpMethod.Delete -> {
+                idsFollowedByAccount.remove(request.url.parameters["followed_id"]?.removePrefix("eq."))
+                respond(content = "", status = HttpStatusCode.NoContent)
+            }
+
+            else -> {
+                notFound(request.url.encodedPath)
+            }
+        }
+
+    private fun profilesFollowedByAccount(): List<JsonObject> =
+        profiles.filter { it.getValue("id").jsonPrimitive.content in idsFollowedByAccount }
+
+    private fun followCounts(profile: JsonObject): JsonObject {
+        val id = profile.getValue("id").jsonPrimitive.content
+        return buildJsonObject {
+            putJsonArray("following") {
+                add(buildJsonObject { put("count", if (id == accountId) idsFollowedByAccount.size else 0) })
+            }
+            putJsonArray("followers") {
+                add(buildJsonObject { put("count", idsFollowedByAccount.count { it == id }) })
+            }
+        }
+    }
 
     private fun profile(
         id: String,
@@ -299,6 +366,20 @@ private class FakeProfiles(
             put("name", name)
             put("planted_at", "2026-12-06T07:00:00+00:00")
         }
+}
+
+private fun JsonObject.matches(
+    request: HttpRequestData,
+    column: String,
+): Boolean {
+    val value = getValue(column).jsonPrimitive.content
+    return request.url.parameters.getAll(column).orEmpty().all { condition ->
+        when (condition.substringBefore(".")) {
+            "eq" -> value == condition.substringAfter(".")
+            "neq" -> value != condition.substringAfter(".")
+            else -> error("The fake does not know the condition $condition")
+        }
+    }
 }
 
 private fun MockRequestHandleScope.notFound(path: String): HttpResponseData =

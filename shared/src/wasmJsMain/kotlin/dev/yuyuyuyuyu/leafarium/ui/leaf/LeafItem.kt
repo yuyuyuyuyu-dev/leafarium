@@ -18,7 +18,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import dev.yuyuyuyuyu.leafarium.sample.Leaf
+import dev.yuyuyuyuyu.leafarium.data.Leaf
 import dev.yuyuyuyuyu.leafarium.theme.LeafariumColors
 import dev.yuyuyuyuyu.leafarium.ui.navigation.Navigator
 import dev.yuyuyuyuyu.leafarium.ui.tree.Avatar

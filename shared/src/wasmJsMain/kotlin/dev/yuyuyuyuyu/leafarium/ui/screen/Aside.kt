@@ -14,6 +14,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.key
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.heading
@@ -21,7 +22,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import dev.yuyuyuyuyu.leafarium.sample.SampleForest
+import dev.yuyuyuyuyu.leafarium.data.MyFollows
+import dev.yuyuyuyuyu.leafarium.data.Tree
 import dev.yuyuyuyuyu.leafarium.theme.LeafariumColors
 import dev.yuyuyuyuyu.leafarium.ui.leaf.LeafBody
 import dev.yuyuyuyuyu.leafarium.ui.navigation.Navigator
@@ -32,6 +34,7 @@ private val markdownSamples = listOf("**bold**", "*italic*", "`code`", "[text](h
 
 @Composable
 fun Aside(
+    myFollows: MyFollows,
     navigator: Navigator,
     modifier: Modifier = Modifier,
 ) {
@@ -39,18 +42,8 @@ fun Aside(
         modifier = modifier.verticalScroll(rememberScrollState()).padding(start = 24.dp, end = 16.dp, top = 24.dp, bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(20.dp),
     ) {
-        AsideCard(title = "Trees to follow") {
-            SampleForest.suggestedTrees.forEach { tree ->
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Avatar(tree, size = 40.dp)
-                    Column(Modifier.weight(1f).clickable { navigator.openTree(tree.handle) }) {
-                        Text(tree.name, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
-                        Text("@${tree.handle}", style = MaterialTheme.typography.bodySmall, color = LeafariumColors.Muted)
-                    }
-                    FollowButton()
-                }
-            }
-        }
+        TreesCard(title = "Trees to follow", trees = myFollows.suggestedTrees, myFollows = myFollows, navigator = navigator)
+        TreesCard(title = "Trees you follow", trees = myFollows.followedTrees.orEmpty(), myFollows = myFollows, navigator = navigator)
         AsideCard(title = "Write in Markdown") {
             markdownSamples.forEach { sample ->
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -61,6 +54,30 @@ fun Aside(
                         modifier = Modifier.weight(1f),
                     )
                     LeafBody(sample, Modifier.weight(1f), MaterialTheme.typography.bodySmall)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun TreesCard(
+    title: String,
+    trees: List<Tree>,
+    myFollows: MyFollows,
+    navigator: Navigator,
+) {
+    if (trees.isEmpty()) return
+    AsideCard(title = title) {
+        trees.forEach { tree ->
+            key(tree.id) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Avatar(tree, size = 40.dp)
+                    Column(Modifier.weight(1f).clickable { navigator.openTree(tree.handle) }) {
+                        Text(tree.name, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
+                        Text("@${tree.handle}", style = MaterialTheme.typography.bodySmall, color = LeafariumColors.Muted)
+                    }
+                    FollowButton(tree = tree, myFollows = myFollows, navigator = navigator)
                 }
             }
         }
