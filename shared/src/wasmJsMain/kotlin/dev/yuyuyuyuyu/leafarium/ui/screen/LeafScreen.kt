@@ -96,7 +96,7 @@ private fun LeafDetail(
             }
         }
         LeafBody(leaf.body, textStyle = MaterialTheme.typography.bodyLarge.copy(fontSize = 19.sp, lineHeight = 29.sp))
-        Text(leaf.grownAt, style = MaterialTheme.typography.bodyMedium, color = LeafariumColors.Muted)
+        Text(leaf.grownAtLabel, style = MaterialTheme.typography.bodyMedium, color = LeafariumColors.Muted)
         HorizontalDivider(color = LeafariumColors.Line)
         Row(horizontalArrangement = Arrangement.spacedBy(20.dp)) {
             LeafStat(leaf.shareCount, "Shares")
