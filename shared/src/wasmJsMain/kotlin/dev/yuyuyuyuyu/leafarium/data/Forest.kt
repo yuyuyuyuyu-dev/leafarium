@@ -5,6 +5,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import io.github.jan.supabase.SupabaseClient
+import io.github.jan.supabase.auth.auth
 import io.github.jan.supabase.postgrest.from
 import io.github.jan.supabase.postgrest.query.Order
 import kotlin.time.Clock
@@ -28,8 +29,10 @@ class Forest(
             followedLeaves =
                 supabase
                     .from("followed_leaves")
-                    .select { order("grown_at", Order.DESCENDING) }
-                    .decodeList<LeafRow>()
+                    .select(leafColumns) {
+                        filter { keepViewerLikesOf(viewerId = supabase.auth.currentUserOrNull()?.id) }
+                        order("grown_at", Order.DESCENDING)
+                    }.decodeList<LeafRow>()
                     .mapNotNull { row ->
                         followedTreesById[row.treeId]?.let { tree -> row.toLeaf(now = Clock.System.now(), tree = tree) }
                     }

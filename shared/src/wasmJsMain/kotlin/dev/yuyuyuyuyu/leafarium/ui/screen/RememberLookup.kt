@@ -11,9 +11,10 @@ import dev.yuyuyuyuyu.leafarium.data.Lookup
 @Composable
 internal fun <T> rememberLookup(
     key: String,
+    viewer: String?,
     find: suspend (String) -> Lookup<T>,
 ): Lookup<T> {
-    var lookup by remember(key) { mutableStateOf<Lookup<T>>(Lookup.InProgress) }
-    LaunchedEffect(key) { lookup = find(key) }
+    var lookup by remember(key, viewer) { mutableStateOf<Lookup<T>>(Lookup.InProgress) }
+    LaunchedEffect(key, viewer) { lookup = find(key) }
     return lookup
 }

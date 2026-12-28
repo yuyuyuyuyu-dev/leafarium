@@ -19,6 +19,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import dev.yuyuyuyuyu.leafarium.data.Leaf
+import dev.yuyuyuyuyu.leafarium.data.MyLikes
 import dev.yuyuyuyuyu.leafarium.theme.LeafariumColors
 import dev.yuyuyuyuyu.leafarium.ui.navigation.Navigator
 import dev.yuyuyuyuyu.leafarium.ui.tree.Avatar
@@ -26,6 +27,7 @@ import dev.yuyuyuyuyu.leafarium.ui.tree.Avatar
 @Composable
 fun LeafItem(
     leaf: Leaf,
+    myLikes: MyLikes,
     navigator: Navigator,
     modifier: Modifier = Modifier,
     horizontalPadding: Dp = 24.dp,
@@ -49,7 +51,7 @@ fun LeafItem(
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 LeafByline(leaf, navigator)
                 LeafBody(leaf.body)
-                LeafActions(leaf, onReply = { navigator.openLeaf(leaf.id) })
+                LeafActions(leaf = leaf, myLikes = myLikes, navigator = navigator, onReply = { navigator.openLeaf(leaf.id) })
             }
         }
         HorizontalDivider(color = LeafariumColors.Line)

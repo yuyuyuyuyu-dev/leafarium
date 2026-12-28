@@ -1,5 +1,7 @@
 package dev.yuyuyuyuyu.leafarium.data
 
+import io.github.jan.supabase.postgrest.query.Columns
+import io.github.jan.supabase.postgrest.query.filter.PostgrestFilterBuilder
 import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.format
@@ -21,7 +23,39 @@ internal data class LeafRow(
     @SerialName("tree_id") val treeId: String,
     val body: String,
     @SerialName("grown_at") val grownAt: String,
+    @SerialName("like_counts") val likeCounts: List<CountRow> = emptyList(),
+    @SerialName("viewer_likes") val viewerLikes: List<ViewerLikeRow> = emptyList(),
 )
+
+@Serializable
+internal data class ViewerLikeRow(
+    @SerialName("leaf_id") val leafId: String,
+)
+
+private const val LEAF_WITH_LIKES = "*,like_counts:likes(count),viewer_likes:likes(leaf_id)"
+
+internal val leafColumns = Columns.raw(LEAF_WITH_LIKES)
+
+internal val likedLeafColumns = Columns.raw("leaf:leaves($LEAF_WITH_LIKES)")
+
+internal fun PostgrestFilterBuilder.keepViewerLikesOf(viewerId: String?) {
+    keepLikesOf(viewerId = viewerId, likes = "viewer_likes")
+}
+
+internal fun PostgrestFilterBuilder.keepViewerLikesOnLikedLeavesOf(viewerId: String?) {
+    keepLikesOf(viewerId = viewerId, likes = "leaf.viewer_likes")
+}
+
+private fun PostgrestFilterBuilder.keepLikesOf(
+    viewerId: String?,
+    likes: String,
+) {
+    if (viewerId == null) {
+        exact("$likes.tree_id", null)
+    } else {
+        eq("$likes.tree_id", viewerId)
+    }
+}
 
 internal fun LeafRow.toLeaf(
     now: Instant,
@@ -37,7 +71,8 @@ internal fun LeafRow.toLeaf(
         body = body,
         replyCount = 0,
         shareCount = 0,
-        likeCount = 0,
+        likeCount = likeCounts.sumOf { it.count },
+        liked = viewerLikes.isNotEmpty(),
     )
 }
 

@@ -8,6 +8,7 @@ class Leafarium(
     val myAccount = MyAccount(supabase)
     val myLeaves = MyLeaves(supabase = supabase, myAccount = myAccount)
     val myFollows = MyFollows(supabase = supabase, myAccount = myAccount)
+    val myLikes = MyLikes(supabase = supabase, myAccount = myAccount)
     val forest = Forest(supabase = supabase, myLeaves = myLeaves, myFollows = myFollows)
     val trees = Trees(supabase)
 }
