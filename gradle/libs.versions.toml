@@ -10,7 +10,7 @@ ktlintCli = "1.8.0"
 ktor = "3.6.3"
 material3 = "1.13.0"
 materialIcons = "1.7.3"
-multiplatformMarkdownRenderer = "0.46.0"
+multiplatformMarkdownRenderer = "0.47.0"
 supabase = "3.9.0"
 versionCatalogUpdate = "1.1.3"
 
