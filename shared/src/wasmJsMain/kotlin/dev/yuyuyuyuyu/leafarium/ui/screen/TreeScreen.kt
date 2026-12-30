@@ -2,6 +2,7 @@ package dev.yuyuyuyuyu.leafarium.ui.screen
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -31,6 +32,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -98,7 +100,7 @@ fun TreeScreen(
 
             is Lookup.Found -> {
                 item {
-                    TreeProfile(tree = lookup.value.tree, followCounts = followCounts) {
+                    TreeProfile(tree = lookup.value.tree, followCounts = followCounts, navigator = navigator) {
                         if (!mine) {
                             FollowButton(tree = lookup.value.tree, myFollows = leafarium.myFollows, navigator = navigator)
                         } else if (lookup.value.tree.handle
@@ -208,6 +210,7 @@ private fun TreeSectionTabs(
 private fun TreeProfile(
     tree: Tree,
     followCounts: FollowCounts?,
+    navigator: Navigator,
     action: @Composable () -> Unit,
 ) {
     Column {
@@ -234,7 +237,7 @@ private fun TreeProfile(
             modifier = Modifier.padding(start = 24.dp, end = 24.dp, top = 8.dp, bottom = 16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            TreeIdentity(tree = tree, followCounts = followCounts)
+            TreeIdentity(tree = tree, followCounts = followCounts, navigator = navigator)
         }
     }
 }
@@ -243,6 +246,7 @@ private fun TreeProfile(
 private fun TreeIdentity(
     tree: Tree,
     followCounts: FollowCounts?,
+    navigator: Navigator,
 ) {
     Column {
         Text(tree.name, style = MaterialTheme.typography.headlineSmall)
@@ -261,8 +265,8 @@ private fun TreeIdentity(
     }
     if (followCounts != null) {
         Row(horizontalArrangement = Arrangement.spacedBy(20.dp)) {
-            TreeCount(followCounts.following, "Following")
-            TreeCount(followCounts.followers, "Followers")
+            TreeCount(count = followCounts.following, label = "Following", onClick = { navigator.openFollowing(tree) })
+            TreeCount(count = followCounts.followers, label = "Followers", onClick = { navigator.openFollowers(tree) })
         }
     }
 }
@@ -271,8 +275,12 @@ private fun TreeIdentity(
 private fun TreeCount(
     count: Int,
     label: String,
+    onClick: () -> Unit,
 ) {
-    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+    Row(
+        modifier = Modifier.clickable(onClickLabel = "Open $label", role = Role.Button, onClick = onClick),
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
         Text(count.toString(), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold, fontSize = 15.sp)
         Text(label, style = MaterialTheme.typography.bodyMedium, color = LeafariumColors.Muted)
     }

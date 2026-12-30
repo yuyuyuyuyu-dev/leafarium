@@ -13,5 +13,6 @@ class Leafarium(
     val myShares = MyShares(supabase = supabase, myAccount = myAccount, allSharedLeaves = sharedLeaves)
     val myReplies = MyReplies(supabase = supabase, myAccount = myAccount)
     val forest = Forest(supabase = supabase, myLeaves = myLeaves, myFollows = myFollows, sharedLeaves = sharedLeaves)
+    val follows = Follows(supabase)
     val trees = Trees(supabase = supabase, sharedLeaves = sharedLeaves)
 }
