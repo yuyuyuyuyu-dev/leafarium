@@ -17,11 +17,13 @@ class ReplyDraft {
         get() = text.text.isNotBlank() && !posting
 
     suspend fun post(onPost: suspend (String) -> Boolean) {
-        posting = true
-        failed = !onPost(text.text.trim())
-        if (!failed) {
-            text = TextFieldValue()
+        if (canPost) {
+            posting = true
+            failed = !onPost(text.text.trim())
+            if (!failed) {
+                text = TextFieldValue()
+            }
+            posting = false
         }
-        posting = false
     }
 }

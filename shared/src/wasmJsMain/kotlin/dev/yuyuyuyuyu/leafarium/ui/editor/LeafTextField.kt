@@ -8,6 +8,13 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEvent
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.isMetaPressed
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
@@ -19,6 +26,7 @@ import dev.yuyuyuyuyu.leafarium.theme.LeafariumColors
 fun LeafTextField(
     value: TextFieldValue,
     onValueChange: (TextFieldValue) -> Unit,
+    onPost: () -> Unit,
     placeholder: String,
     textStyle: TextStyle,
     modifier: Modifier = Modifier,
@@ -31,6 +39,7 @@ fun LeafTextField(
         modifier =
             modifier
                 .fillMaxWidth()
+                .onCommandEnter(onPost)
                 .semantics { contentDescription = placeholder },
         decorationBox = { innerTextField ->
             Box(Modifier.padding(vertical = 8.dp)) {
@@ -42,3 +51,14 @@ fun LeafTextField(
         },
     )
 }
+
+private fun Modifier.onCommandEnter(action: () -> Unit): Modifier =
+    onPreviewKeyEvent { event ->
+        if (event.isCommandEnter && event.type == KeyEventType.KeyDown) {
+            action()
+        }
+        event.isCommandEnter
+    }
+
+private val KeyEvent.isCommandEnter: Boolean
+    get() = isMetaPressed && key == Key.Enter
