@@ -20,8 +20,12 @@ class MyReplies(
 
     private var grownSinceOpened by mutableStateOf(emptyList<Leaf>())
 
-    fun grownSinceOpenedTo(leaf: Leaf): List<Leaf> =
-        grownSinceOpened.filter { it.repliedLeaf?.id == leaf.id && it.tree.id == myAccount.profile?.id }
+    fun grownSinceOpenedTo(leaf: Leaf): List<Leaf> {
+        val me = myAccount.profile ?: return emptyList()
+        return grownSinceOpened
+            .filter { it.repliedLeaf?.id == leaf.id && it.tree.id == me.id }
+            .map { it.copy(tree = me) }
+    }
 
     fun replyCountOf(leaf: Leaf): Int = leaf.replyCount + grownSinceOpenedTo(leaf).count { it.id !in leaf.idsOfViewerReplies }
 

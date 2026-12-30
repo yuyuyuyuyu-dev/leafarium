@@ -21,6 +21,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import dev.yuyuyuyuyu.leafarium.data.Leafarium
+import dev.yuyuyuyuyu.leafarium.data.MyAccount
+import dev.yuyuyuyuyu.leafarium.data.Tree
 import dev.yuyuyuyuyu.leafarium.theme.LeafariumColors
 import dev.yuyuyuyuyu.leafarium.theme.LeafariumTheme
 import dev.yuyuyuyuyu.leafarium.ui.auth.AuthFlow
@@ -40,6 +42,7 @@ import dev.yuyuyuyuyu.leafarium.ui.screen.ForestScreen
 import dev.yuyuyuyuyu.leafarium.ui.screen.LeafScreen
 import dev.yuyuyuyuyu.leafarium.ui.screen.PlaceholderScreen
 import dev.yuyuyuyuyu.leafarium.ui.screen.TreeScreen
+import dev.yuyuyuyuyu.leafarium.ui.tree.EditTreeDialog
 import io.github.jan.supabase.SupabaseClient
 
 @Composable
@@ -51,6 +54,7 @@ fun App(supabase: SupabaseClient) {
         FollowAccount(leafarium)
         var backStack by remember { mutableStateOf(listOf<Screen>(Screen.Forest)) }
         var writingLeaf by remember { mutableStateOf(false) }
+        var treeToEdit by remember { mutableStateOf<Tree?>(null) }
         var authScreen by remember { mutableStateOf<AuthScreen?>(null) }
         val navigator =
             remember {
@@ -62,6 +66,7 @@ fun App(supabase: SupabaseClient) {
                     open = { destination -> backStack = listOf(destination.screen) },
                     back = { backStack = backStack.dropLast(1).ifEmpty { listOf(Screen.Forest) } },
                     newLeaf = { writingLeaf = true },
+                    editTree = { tree -> treeToEdit = tree },
                     signIn = { authScreen = AuthScreen.SignIn },
                 )
             }
@@ -72,12 +77,7 @@ fun App(supabase: SupabaseClient) {
                 authScreen = null
             }
         }
-        val shownAuthScreen =
-            when {
-                myAccount.signUpLink != null -> AuthScreen.CreateAccount
-                myAccount.followedLinkExpired && authScreen == null -> AuthScreen.SignIn
-                else -> authScreen
-            }
+        val shownAuthScreen = authScreenToShow(opened = authScreen, myAccount = myAccount)
         if (shownAuthScreen != null) {
             AuthFlow(
                 screen = shownAuthScreen,
@@ -89,19 +89,31 @@ fun App(supabase: SupabaseClient) {
                 },
             )
         } else {
-            BoxWithConstraints(Modifier.fillMaxSize().background(LeafariumColors.Ground)) {
-                if (maxWidth >= 720.dp) {
-                    WideLayout(screen, destination, navigator, leafarium)
-                } else {
-                    CompactLayout(screen, destination, navigator, leafarium)
-                }
-            }
+            MainLayout(screen, destination, navigator, leafarium)
         }
         if (writingLeaf) {
             NewLeafDialog(me = myLeaves.tree, onPost = myLeaves::post, onDismiss = { writingLeaf = false })
         }
+        treeToEdit?.let { tree ->
+            EditTreeDialog(
+                tree = tree,
+                myAccount = myAccount,
+                onSaved = { saved -> backStack = backStack.map { it.afterEditing(before = tree, after = saved) } },
+                onDismiss = { treeToEdit = null },
+            )
+        }
     }
 }
+
+private fun authScreenToShow(
+    opened: AuthScreen?,
+    myAccount: MyAccount,
+): AuthScreen? =
+    when {
+        myAccount.signUpLink != null -> AuthScreen.CreateAccount
+        myAccount.followedLinkExpired && opened == null -> AuthScreen.SignIn
+        else -> opened
+    }
 
 @Composable
 private fun FollowAccount(leafarium: Leafarium) {
@@ -122,6 +134,17 @@ private val Destination.screen: Screen
             Destination.Settings -> Screen.Settings
         }
 
+private fun Screen.afterEditing(
+    before: Tree,
+    after: Tree,
+): Screen =
+    when (this) {
+        is Screen.TreeOf -> if (handle == before.handle) Screen.TreeOf(after.handle) else this
+        is Screen.FollowingOf -> if (tree.id == before.id) Screen.FollowingOf(after) else this
+        is Screen.FollowersOf -> if (tree.id == before.id) Screen.FollowersOf(after) else this
+        else -> this
+    }
+
 private val Screen.destination: Destination?
     get() =
         when (this) {
@@ -135,6 +158,22 @@ private val Screen.destination: Destination?
             is Screen.FollowersOf -> null
             is Screen.LeafOf -> null
         }
+
+@Composable
+private fun MainLayout(
+    screen: Screen,
+    destination: Destination?,
+    navigator: Navigator,
+    leafarium: Leafarium,
+) {
+    BoxWithConstraints(Modifier.fillMaxSize().background(LeafariumColors.Ground)) {
+        if (maxWidth >= 720.dp) {
+            WideLayout(screen, destination, navigator, leafarium)
+        } else {
+            CompactLayout(screen, destination, navigator, leafarium)
+        }
+    }
+}
 
 @Composable
 private fun WideLayout(

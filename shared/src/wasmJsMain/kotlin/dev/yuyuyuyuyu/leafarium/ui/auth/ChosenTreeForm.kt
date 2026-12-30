@@ -11,21 +11,13 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import dev.yuyuyuyuyu.leafarium.ui.form.FieldError
+import dev.yuyuyuyuyu.leafarium.ui.form.FormField
+import dev.yuyuyuyuyu.leafarium.ui.form.FormInput
+import dev.yuyuyuyuyu.leafarium.ui.form.FormInputKind
+import dev.yuyuyuyuyu.leafarium.ui.tree.ChosenTree
+import dev.yuyuyuyuyu.leafarium.ui.tree.chosenTreeFrom
 import kotlinx.coroutines.launch
-
-private const val LONGEST_NAME = 50
-private val handlePattern = Regex("^[A-Za-z0-9_]{1,30}$")
-
-data class ChosenTree(
-    val name: String,
-    val handle: String,
-)
-
-enum class TreeChoice {
-    Accepted,
-    HandleTaken,
-    Failed,
-}
 
 @Composable
 fun ChosenTreeForm(
@@ -42,17 +34,9 @@ fun ChosenTreeForm(
     var submitFailure by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
     val submit: () -> Unit = submit@{
-        val chosen =
-            ChosenTree(
-                name = name.text.toString().trim(),
-                handle =
-                    handle.text
-                        .toString()
-                        .trim()
-                        .removePrefix("@"),
-            )
-        nameFailure = nameFailureOf(chosen.name)
-        handleFailure = if (handlePattern.matches(chosen.handle)) null else "Use up to 30 letters, numbers, or underscores."
+        val chosen = chosenTreeFrom(typedName = name.text, typedHandle = handle.text)
+        nameFailure = chosen.nameFailure
+        handleFailure = chosen.handleFailure
         submitFailure = null
         if (nameFailure != null || handleFailure != null || submitting) return@submit
         submitting = true
@@ -66,20 +50,13 @@ fun ChosenTreeForm(
         }
     }
     Column(modifier, verticalArrangement = Arrangement.spacedBy(18.dp)) {
-        AuthField(label = "Name", supportingText = { nameFailure?.let { FieldError(text = it) } }) {
-            AuthInput(kind = AuthInputKind.Name, state = name, isError = nameFailure != null)
+        FormField(label = "Name", supportingText = { nameFailure?.let { FieldError(text = it) } }) {
+            FormInput(kind = FormInputKind.Name, state = name, isError = nameFailure != null)
         }
-        AuthField(label = "Handle", supportingText = { handleFailure?.let { FieldError(text = it) } }) {
-            AuthInput(kind = AuthInputKind.Handle, state = handle, onSubmit = submit, isError = handleFailure != null)
+        FormField(label = "Handle", supportingText = { handleFailure?.let { FieldError(text = it) } }) {
+            FormInput(kind = FormInputKind.Handle, state = handle, onSubmit = submit, isError = handleFailure != null)
         }
         submitFailure?.let { FieldError(text = it) }
         AuthPrimaryButton(text = submitText, onClick = submit, enabled = !submitting)
     }
 }
-
-private fun nameFailureOf(name: String): String? =
-    when {
-        name.isEmpty() -> "Enter your name."
-        name.length > LONGEST_NAME -> "Use $LONGEST_NAME characters or fewer."
-        else -> null
-    }

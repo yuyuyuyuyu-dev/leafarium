@@ -94,6 +94,30 @@ class MyAccount(
         }
     }
 
+    suspend fun editTree(
+        tree: Tree,
+        name: String,
+        handle: String,
+    ): TreeEdit =
+        try {
+            val saved =
+                supabase
+                    .from("profiles")
+                    .update(EditedProfile(name = name, handle = handle)) {
+                        select()
+                        filter { eq("id", tree.id) }
+                    }.decodeSingleOrNull<ProfileRow>()
+                    ?.toTree()
+            if (saved != null && saved.id == profile?.id) {
+                profile = saved
+            }
+            saved?.let { TreeEdit.Saved(tree = it) } ?: TreeEdit.Failed
+        } catch (rejected: RestException) {
+            if (rejected.statusCode == HttpStatusCode.Conflict.value) TreeEdit.HandleTaken else TreeEdit.Failed
+        } catch (ignored: HttpRequestException) {
+            TreeEdit.Failed
+        }
+
     suspend fun awaitLinkFollowed() {
         linkFollowed.await()
     }
@@ -166,6 +190,16 @@ enum class AccountCreation {
     Failed,
 }
 
+sealed interface TreeEdit {
+    data class Saved(
+        val tree: Tree,
+    ) : TreeEdit
+
+    data object HandleTaken : TreeEdit
+
+    data object Failed : TreeEdit
+}
+
 private const val SIGN_IN = "sign_in"
 private const val SIGN_UP = "sign_up"
 
@@ -222,6 +256,12 @@ private data class EmailedAddress(
 @Serializable
 private data class NewAccount(
     val token: String,
+    val name: String,
+    val handle: String,
+)
+
+@Serializable
+private data class EditedProfile(
     val name: String,
     val handle: String,
 )
