@@ -106,7 +106,9 @@ fun TreeScreen(
                         } else if (lookup.value.tree.handle
                                 .isNotEmpty()
                         ) {
-                            OutlinedButton(onClick = {}) { Text("Edit Tree", color = LeafariumColors.Ink) }
+                            OutlinedButton(
+                                onClick = { navigator.editTree(lookup.value.tree) },
+                            ) { Text("Edit Tree", color = LeafariumColors.Ink) }
                         }
                     }
                 }
@@ -148,7 +150,7 @@ private fun rememberEntriesOf(
     if (tree.id.isEmpty()) {
         Lookup.Found(emptyList())
     } else {
-        rememberLookup(key = tree.id, viewer = leafarium.myAccount.email) { find(tree) }
+        rememberLookup(key = tree, viewer = leafarium.myAccount.email) { find(it) }
     }
 
 private fun LazyListScope.entriesIn(

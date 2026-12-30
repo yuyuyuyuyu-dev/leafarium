@@ -519,13 +519,7 @@ private class FakeProfiles(
         profiles.add(profile(id = id, name = handle, handle = handle))
     }
 
-    fun isFree(handle: String): Boolean =
-        profiles.none {
-            it
-                .getValue("handle")
-                .jsonPrimitive.content
-                .equals(handle, ignoreCase = true)
-        }
+    fun isFree(handle: String): Boolean = profiles.none { handleOf(it).equals(handle, ignoreCase = true) }
 
     fun MockRequestHandleScope.respondTo(request: HttpRequestData): HttpResponseData =
         when (request.method) {
@@ -538,10 +532,31 @@ private class FakeProfiles(
                 json(HttpStatusCode.OK, JsonArray(if (asksForCounts) found.map { follows.countsOf(treeId = idOf(it)) } else found))
             }
 
+            HttpMethod.Patch -> {
+                edit(request)
+            }
+
             else -> {
                 notFound(request.url.encodedPath)
             }
         }
+
+    private fun MockRequestHandleScope.edit(request: HttpRequestData): HttpResponseData {
+        val asked = jsonBody(request)
+        val edited = profiles.filter { it.matches(request, "id") }
+        val others = profiles - edited.toSet()
+        val handle = asked.getValue("handle").jsonPrimitive.content
+        return if (others.any { handleOf(it).equals(handle, ignoreCase = true) }) {
+            json(HttpStatusCode.Conflict, buildJsonObject { put("code", "23505") })
+        } else {
+            val saved = edited.map { JsonObject(it + asked) }
+            profiles.clear()
+            profiles.addAll(others + saved)
+            json(HttpStatusCode.OK, JsonArray(saved))
+        }
+    }
+
+    private fun handleOf(profile: JsonObject): String = profile.getValue("handle").jsonPrimitive.content
 
     private fun profile(
         id: String,

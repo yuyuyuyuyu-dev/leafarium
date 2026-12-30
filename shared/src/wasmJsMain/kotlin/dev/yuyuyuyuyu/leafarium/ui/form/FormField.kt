@@ -1,4 +1,4 @@
-package dev.yuyuyuyuyu.leafarium.ui.auth
+package dev.yuyuyuyuyu.leafarium.ui.form
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -43,7 +43,7 @@ import androidx.compose.ui.unit.sp
 import dev.yuyuyuyuyu.leafarium.theme.LeafariumColors
 
 @Composable
-fun AuthField(
+fun FormField(
     label: String,
     modifier: Modifier = Modifier,
     supportingText: @Composable () -> Unit = {},
@@ -60,7 +60,7 @@ fun AuthField(
     }
 }
 
-enum class AuthInputKind(
+enum class FormInputKind(
     val description: String,
     val placeholder: String,
     val keyboardOptions: KeyboardOptions,
@@ -85,8 +85,8 @@ enum class AuthInputKind(
 }
 
 @Composable
-fun AuthInput(
-    kind: AuthInputKind,
+fun FormInput(
+    kind: FormInputKind,
     state: TextFieldState,
     modifier: Modifier = Modifier,
     onSubmit: (() -> Unit)? = null,

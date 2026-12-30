@@ -31,6 +31,7 @@ import androidx.compose.ui.unit.sp
 import dev.yuyuyuyuyu.leafarium.data.LinkSending
 import dev.yuyuyuyuyu.leafarium.data.MyAccount
 import dev.yuyuyuyuyu.leafarium.theme.LeafariumColors
+import dev.yuyuyuyuyu.leafarium.ui.form.FieldError
 import kotlinx.coroutines.launch
 
 @Composable
