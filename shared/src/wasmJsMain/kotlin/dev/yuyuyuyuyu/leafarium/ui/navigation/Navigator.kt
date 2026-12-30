@@ -11,6 +11,7 @@ import androidx.compose.material.icons.rounded.Park
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.ui.graphics.vector.ImageVector
+import dev.yuyuyuyuyu.leafarium.data.Tree
 
 sealed interface Screen {
     data object Forest : Screen
@@ -25,6 +26,14 @@ sealed interface Screen {
 
     data class TreeOf(
         val handle: String,
+    ) : Screen
+
+    data class FollowingOf(
+        val tree: Tree,
+    ) : Screen
+
+    data class FollowersOf(
+        val tree: Tree,
     ) : Screen
 
     data class LeafOf(
@@ -47,6 +56,8 @@ enum class Destination(
 class Navigator(
     val openLeaf: (String) -> Unit,
     val openTree: (String) -> Unit,
+    val openFollowing: (Tree) -> Unit,
+    val openFollowers: (Tree) -> Unit,
     val open: (Destination) -> Unit,
     val back: () -> Unit,
     val newLeaf: () -> Unit,

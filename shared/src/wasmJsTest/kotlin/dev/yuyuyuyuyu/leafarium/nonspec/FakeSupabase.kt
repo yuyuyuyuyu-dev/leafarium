@@ -37,7 +37,7 @@ class FakeSupabase {
                 .map(::bodyOf)
     val linksSentTo = mutableListOf<String>()
     val handlesFollowedByAccount: List<String>
-        get() = database.profiles.handlesFollowedByAccount
+        get() = database.handlesFollowedByAccount
     val leavesLikedByAccount: List<String>
         get() = database.likes.leavesLikedByAccount(leaves = database.leaves).map(::bodyOf)
     val leavesSharedByAccount: List<String>
@@ -52,7 +52,7 @@ class FakeSupabase {
         createSupabaseClient("https://leafarium.test", "fake-publishable-key") {
             httpEngine = MockEngine { request -> handle(request) }
             install(Auth)
-            install(Postgrest)
+            install(Postgrest) { maxRetries = 0 }
             install(Functions)
         }
     }
@@ -87,7 +87,7 @@ class FakeSupabase {
         handle: String,
     ) {
         database.profiles.plantSharingTree(id = SHARING_ID, handle = handle)
-        database.profiles.follow(treeId = SHARING_ID)
+        database.follows.follow(followerId = ACCOUNT_ID, followedId = SHARING_ID)
         database.shares.share(treeId = SHARING_ID, leaf = database.leaves.first { bodyOf(it) == body })
     }
 
@@ -101,10 +101,14 @@ class FakeSupabase {
     fun plantAnotherTree(
         handle: String,
         followedByAccount: Boolean = false,
+        followingAccount: Boolean = false,
     ) {
         database.profiles.plantAnotherTree(handle = handle)
         if (followedByAccount) {
-            database.profiles.follow(treeId = ANOTHER_ID)
+            database.follows.follow(followerId = ACCOUNT_ID, followedId = ANOTHER_ID)
+        }
+        if (followingAccount) {
+            database.follows.follow(followerId = ANOTHER_ID, followedId = ACCOUNT_ID)
         }
     }
 
@@ -219,9 +223,19 @@ private const val SESSION_SECONDS = 3600
 
 private class FakeDatabase {
     val leaves = mutableListOf<JsonObject>()
-    val profiles = FakeProfiles(accountId = ACCOUNT_ID, anotherId = ANOTHER_ID)
+    val follows = FakeFollows(accountId = ACCOUNT_ID)
+    val profiles = FakeProfiles(accountId = ACCOUNT_ID, anotherId = ANOTHER_ID, follows = follows)
     val likes = FakeLikes(accountId = ACCOUNT_ID)
     val shares = FakeShares(accountId = ACCOUNT_ID)
+
+    val handlesFollowedByAccount: List<String>
+        get() =
+            follows.idsFollowedByAccount.map {
+                profiles
+                    .withId(it)
+                    .getValue("handle")
+                    .jsonPrimitive.content
+            }
 
     fun grow(
         body: String,
@@ -259,7 +273,7 @@ private class FakeDatabase {
             }
 
             "followed_leaves" -> {
-                val followed = profiles.leavesFollowedByAccount(leaves = leaves.filter { repliedLeafIdOf(it) == null })
+                val followed = follows.leavesFollowedByAccount(leaves = leaves.filter { repliedLeafIdOf(it) == null })
                 json(HttpStatusCode.OK, JsonArray(followed.map { withReactions(leaf = it, request = request) }))
             }
 
@@ -272,7 +286,7 @@ private class FakeDatabase {
             }
 
             "followed_shares" -> {
-                val followed = shares.sharesOf(treeIds = profiles.idsFollowedByAccount)
+                val followed = shares.sharesOf(treeIds = follows.idsFollowedByAccount)
                 json(HttpStatusCode.OK, shares.sharesWithLeaves(shares = followed, leaves = leaves) { embeddedLeaf(it, request) })
             }
 
@@ -281,7 +295,7 @@ private class FakeDatabase {
             }
 
             "follows" -> {
-                with(profiles) { respondToFollows(request) }
+                with(follows) { respondTo(request = request, profileWithId = profiles::withId) }
             }
 
             else -> {
@@ -405,22 +419,87 @@ private fun account(email: String): JsonObject =
         putJsonArray("identities") {}
     }
 
-private class FakeProfiles(
-    private val accountId: String,
-    private val anotherId: String,
-) {
-    private val profiles = mutableListOf<JsonObject>()
-    val idsFollowedByAccount = mutableListOf<String>()
+private data class FakeFollow(
+    val followerId: String,
+    val followedId: String,
+)
 
-    val handlesFollowedByAccount: List<String>
-        get() = profilesFollowedByAccount().map { it.getValue("handle").jsonPrimitive.content }
+private class FakeFollows(
+    private val accountId: String,
+) {
+    private val follows = mutableListOf<FakeFollow>()
+
+    val idsFollowedByAccount: List<String>
+        get() = follows.filter { it.followerId == accountId }.map { it.followedId }
 
     fun leavesFollowedByAccount(leaves: List<JsonObject>): List<JsonObject> =
         leaves.filter { it.getValue("tree_id").jsonPrimitive.content in idsFollowedByAccount }
 
-    fun follow(treeId: String) {
-        idsFollowedByAccount.add(treeId)
+    fun follow(
+        followerId: String,
+        followedId: String,
+    ) {
+        follows.add(0, FakeFollow(followerId = followerId, followedId = followedId))
     }
+
+    fun countsOf(treeId: String): JsonObject =
+        buildJsonObject {
+            putJsonArray("following") {
+                add(buildJsonObject { put("count", follows.count { it.followerId == treeId }) })
+            }
+            putJsonArray("followers") {
+                add(buildJsonObject { put("count", follows.count { it.followedId == treeId }) })
+            }
+        }
+
+    fun MockRequestHandleScope.respondTo(
+        request: HttpRequestData,
+        profileWithId: (String) -> JsonObject,
+    ): HttpResponseData =
+        when (request.method) {
+            HttpMethod.Get -> {
+                val found =
+                    followsAskedFor(request).map { follow ->
+                        buildJsonObject {
+                            put("follower", profileWithId(follow.followerId))
+                            put("followed", profileWithId(follow.followedId))
+                        }
+                    }
+                json(HttpStatusCode.OK, JsonArray(found))
+            }
+
+            HttpMethod.Post -> {
+                follow(followerId = accountId, followedId = jsonBody(request).getValue("followed_id").jsonPrimitive.content)
+                respond(content = "", status = HttpStatusCode.Created)
+            }
+
+            HttpMethod.Delete -> {
+                follows.removeAll(followsAskedFor(request))
+                respond(content = "", status = HttpStatusCode.NoContent)
+            }
+
+            else -> {
+                notFound(request.url.encodedPath)
+            }
+        }
+
+    private fun followsAskedFor(request: HttpRequestData): List<FakeFollow> {
+        val followerId = request.url.parameters["follower_id"]?.removePrefix("eq.")
+        val followedId = request.url.parameters["followed_id"]?.removePrefix("eq.")
+        return follows.filter { follow ->
+            (followerId == null || follow.followerId == followerId) && (followedId == null || follow.followedId == followedId)
+        }
+    }
+}
+
+private class FakeProfiles(
+    private val accountId: String,
+    private val anotherId: String,
+    private val follows: FakeFollows,
+) {
+    private val profiles = mutableListOf<JsonObject>()
+
+    fun withId(id: String): JsonObject = profiles.first { idOf(it) == id }
 
     fun plantAccountTree(
         name: String,
@@ -454,51 +533,15 @@ private class FakeProfiles(
                 val found =
                     profiles
                         .filter { it.matches(request, "id") && it.matches(request, "handle") }
-                        .filterNot { "my_follow" in request.url.parameters && it in profilesFollowedByAccount() }
+                        .filterNot { "my_follow" in request.url.parameters && idOf(it) in follows.idsFollowedByAccount }
                 val asksForCounts = "count" in request.url.parameters["select"].orEmpty()
-                json(HttpStatusCode.OK, JsonArray(if (asksForCounts) found.map(::followCounts) else found))
+                json(HttpStatusCode.OK, JsonArray(if (asksForCounts) found.map { follows.countsOf(treeId = idOf(it)) } else found))
             }
 
             else -> {
                 notFound(request.url.encodedPath)
             }
         }
-
-    fun MockRequestHandleScope.respondToFollows(request: HttpRequestData): HttpResponseData =
-        when (request.method) {
-            HttpMethod.Get -> {
-                json(HttpStatusCode.OK, JsonArray(profilesFollowedByAccount().map { buildJsonObject { put("followed", it) } }))
-            }
-
-            HttpMethod.Post -> {
-                follow(treeId = jsonBody(request).getValue("followed_id").jsonPrimitive.content)
-                respond(content = "", status = HttpStatusCode.Created)
-            }
-
-            HttpMethod.Delete -> {
-                idsFollowedByAccount.remove(request.url.parameters["followed_id"]?.removePrefix("eq."))
-                respond(content = "", status = HttpStatusCode.NoContent)
-            }
-
-            else -> {
-                notFound(request.url.encodedPath)
-            }
-        }
-
-    private fun profilesFollowedByAccount(): List<JsonObject> =
-        profiles.filter { it.getValue("id").jsonPrimitive.content in idsFollowedByAccount }
-
-    private fun followCounts(profile: JsonObject): JsonObject {
-        val id = profile.getValue("id").jsonPrimitive.content
-        return buildJsonObject {
-            putJsonArray("following") {
-                add(buildJsonObject { put("count", if (id == accountId) idsFollowedByAccount.size else 0) })
-            }
-            putJsonArray("followers") {
-                add(buildJsonObject { put("count", idsFollowedByAccount.count { it == id }) })
-            }
-        }
-    }
 
     private fun profile(
         id: String,
@@ -701,7 +744,7 @@ private class FakeShares(
 
 private fun bodyOf(leaf: JsonObject): String = leaf.getValue("body").jsonPrimitive.content
 
-private fun idOf(leaf: JsonObject): String = leaf.getValue("id").jsonPrimitive.content
+private fun idOf(row: JsonObject): String = row.getValue("id").jsonPrimitive.content
 
 private fun repliedLeafIdOf(leaf: JsonObject): String? = leaf["replied_leaf_id"]?.jsonPrimitive?.contentOrNull
 

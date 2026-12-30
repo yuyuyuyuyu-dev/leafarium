@@ -34,6 +34,8 @@ import dev.yuyuyuyuyu.leafarium.ui.navigation.NewLeafButton
 import dev.yuyuyuyuyu.leafarium.ui.navigation.Screen
 import dev.yuyuyuyuyu.leafarium.ui.navigation.SideNavigation
 import dev.yuyuyuyuyu.leafarium.ui.screen.Aside
+import dev.yuyuyuyuyu.leafarium.ui.screen.FollowersScreen
+import dev.yuyuyuyuyu.leafarium.ui.screen.FollowingScreen
 import dev.yuyuyuyuyu.leafarium.ui.screen.ForestScreen
 import dev.yuyuyuyuyu.leafarium.ui.screen.LeafScreen
 import dev.yuyuyuyuyu.leafarium.ui.screen.PlaceholderScreen
@@ -55,6 +57,8 @@ fun App(supabase: SupabaseClient) {
                 Navigator(
                     openLeaf = { id -> backStack = backStack + Screen.LeafOf(id) },
                     openTree = { handle -> backStack = backStack + Screen.TreeOf(handle) },
+                    openFollowing = { tree -> backStack = backStack + Screen.FollowingOf(tree) },
+                    openFollowers = { tree -> backStack = backStack + Screen.FollowersOf(tree) },
                     open = { destination -> backStack = listOf(destination.screen) },
                     back = { backStack = backStack.dropLast(1).ifEmpty { listOf(Screen.Forest) } },
                     newLeaf = { writingLeaf = true },
@@ -127,6 +131,8 @@ private val Screen.destination: Destination?
             Screen.Settings -> Destination.Settings
             Screen.MyTree -> Destination.MyTree
             is Screen.TreeOf -> null
+            is Screen.FollowingOf -> null
+            is Screen.FollowersOf -> null
             is Screen.LeafOf -> null
         }
 
@@ -227,6 +233,14 @@ private fun ScreenContent(
 
         is Screen.TreeOf -> {
             TreeScreen(handle = screen.handle, leafarium = leafarium, navigator = navigator, modifier = modifier)
+        }
+
+        is Screen.FollowingOf -> {
+            FollowingScreen(tree = screen.tree, leafarium = leafarium, navigator = navigator, modifier = modifier)
+        }
+
+        is Screen.FollowersOf -> {
+            FollowersScreen(tree = screen.tree, leafarium = leafarium, navigator = navigator, modifier = modifier)
         }
 
         is Screen.LeafOf -> {

@@ -12,3 +12,12 @@ internal suspend fun reaching(block: suspend () -> Unit): Boolean =
     } catch (ignored: HttpRequestException) {
         false
     }
+
+internal suspend fun <T : Any> lookUp(find: suspend () -> T?): Lookup<T> {
+    var found: T? = null
+    val reached = reaching { found = find() }
+    return when {
+        !reached -> Lookup.Failed
+        else -> found?.let { Lookup.Found(it) } ?: Lookup.Missing
+    }
+}
