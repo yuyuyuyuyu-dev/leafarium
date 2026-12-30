@@ -13,6 +13,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -38,7 +39,21 @@ fun ForestComposer(
     var mode by remember { mutableStateOf(EditorMode.Write) }
     var posting by remember { mutableStateOf(false) }
     var failed by remember { mutableStateOf(false) }
+    val canPost by remember { derivedStateOf { draft.text.isNotBlank() && !posting } }
     val scope = rememberCoroutineScope()
+    val post: () -> Unit = {
+        scope.launch {
+            if (canPost) {
+                posting = true
+                failed = !onPost(draft.text.trim())
+                if (!failed) {
+                    draft = TextFieldValue()
+                    mode = EditorMode.Write
+                }
+                posting = false
+            }
+        }
+    }
     Column(modifier.fillMaxWidth()) {
         Row(
             modifier = Modifier.padding(horizontal = 24.dp, vertical = 16.dp),
@@ -46,7 +61,7 @@ fun ForestComposer(
         ) {
             Avatar(me)
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                ForestEditor(mode = mode, draft = draft, onDraftChange = { draft = it })
+                ForestEditor(mode = mode, draft = draft, onDraftChange = { draft = it }, onPost = post)
                 FlowRow(
                     verticalArrangement = Arrangement.Center,
                     itemVerticalAlignment = Alignment.CenterVertically,
@@ -58,20 +73,7 @@ fun ForestComposer(
                     MarkdownBadge("Markdown", Modifier.padding(start = 8.dp))
                     Spacer(Modifier.weight(1f))
                     EditorModeSwitch(mode = mode, onModeChange = { mode = it }, modifier = Modifier.padding(end = 12.dp))
-                    Button(
-                        onClick = {
-                            scope.launch {
-                                posting = true
-                                failed = !onPost(draft.text.trim())
-                                if (!failed) {
-                                    draft = TextFieldValue()
-                                    mode = EditorMode.Write
-                                }
-                                posting = false
-                            }
-                        },
-                        enabled = draft.text.isNotBlank() && !posting,
-                    ) {
+                    Button(onClick = post, enabled = canPost) {
                         Text("Post Leaf")
                     }
                 }
@@ -89,6 +91,7 @@ private fun ForestEditor(
     mode: EditorMode,
     draft: TextFieldValue,
     onDraftChange: (TextFieldValue) -> Unit,
+    onPost: () -> Unit,
 ) {
     val textStyle = MaterialTheme.typography.bodyLarge.copy(fontSize = 18.sp, lineHeight = 27.sp)
     when (mode) {
@@ -96,6 +99,7 @@ private fun ForestEditor(
             LeafTextField(
                 value = draft,
                 onValueChange = onDraftChange,
+                onPost = onPost,
                 placeholder = "What is growing on your Tree?",
                 textStyle = textStyle,
                 modifier = Modifier.heightIn(min = 56.dp),

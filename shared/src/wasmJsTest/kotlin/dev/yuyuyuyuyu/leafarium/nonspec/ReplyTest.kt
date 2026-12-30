@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
@@ -15,8 +16,11 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.v2.runComposeUiTest
+import androidx.compose.ui.test.withKeyDown
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
@@ -68,6 +72,29 @@ class ReplyTest {
             // Assert
             waitUntil(hasText("Lovely Leaf") and !hasSetTextAction())
             onNodeWithText("1").assertIsDisplayed()
+            assertEquals(expected = listOf("Lovely Leaf"), actual = supabase.repliesGrownByAccount)
+        }
+
+    @Test
+    fun shouldReplyWithCommandEnter() =
+        runComposeUiTest {
+            // Arrange
+            supabase.plantAnotherTree(handle = "mina", followedByAccount = true)
+            supabase.growOnAnotherTree(body = "Grown by Mina")
+            followEmailedLink(email = "tree@example.com")
+            open(wide)
+            waitUntil(hasText("Grown by Mina"))
+            onNodeWithText("Grown by Mina").performClick()
+            waitUntil(replyField)
+            onNode(replyField).performTextInput("Lovely Leaf")
+
+            // Act
+            onNode(replyField).performKeyInput {
+                withKeyDown(Key.MetaLeft) { pressKey(Key.Enter) }
+            }
+
+            // Assert
+            waitUntil(hasText("Lovely Leaf") and !hasSetTextAction())
             assertEquals(expected = listOf("Lovely Leaf"), actual = supabase.repliesGrownByAccount)
         }
 

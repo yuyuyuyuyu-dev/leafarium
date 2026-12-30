@@ -26,6 +26,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -60,7 +61,21 @@ fun NewLeafDialog(
     var mode by remember { mutableStateOf(EditorMode.Write) }
     var posting by remember { mutableStateOf(false) }
     var failed by remember { mutableStateOf(false) }
+    val canPost by remember { derivedStateOf { draft.text.isNotBlank() && !posting } }
     val scope = rememberCoroutineScope()
+    val post: () -> Unit = {
+        scope.launch {
+            if (canPost) {
+                posting = true
+                failed = !onPost(draft.text.trim())
+                if (failed) {
+                    posting = false
+                } else {
+                    onDismiss()
+                }
+            }
+        }
+    }
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Surface(
             shape = RoundedCornerShape(20.dp),
@@ -74,25 +89,12 @@ fun NewLeafDialog(
             Column {
                 NewLeafHeader(mode = mode, onModeChange = { mode = it }, onClose = onDismiss)
                 HorizontalDivider(color = LeafariumColors.Line)
-                NewLeafEditor(me = me, mode = mode, draft = draft, onDraftChange = { draft = it })
+                NewLeafEditor(me = me, mode = mode, draft = draft, onDraftChange = { draft = it }, onPost = post)
                 if (failed) {
                     PostFailure(Modifier.padding(start = 24.dp, end = 24.dp, bottom = 12.dp))
                 }
                 HorizontalDivider(color = LeafariumColors.Line)
-                NewLeafFooter(
-                    canPost = draft.text.isNotBlank() && !posting,
-                    onApply = { draft = draft.applying(it) },
-                    onPost = {
-                        scope.launch {
-                            posting = true
-                            failed = !onPost(draft.text.trim())
-                            posting = false
-                            if (!failed) {
-                                onDismiss()
-                            }
-                        }
-                    },
-                )
+                NewLeafFooter(canPost = canPost, onApply = { draft = draft.applying(it) }, onPost = post)
             }
         }
     }
@@ -104,6 +106,7 @@ private fun NewLeafEditor(
     mode: EditorMode,
     draft: TextFieldValue,
     onDraftChange: (TextFieldValue) -> Unit,
+    onPost: () -> Unit,
 ) {
     Row(
         modifier = Modifier.padding(horizontal = 24.dp, vertical = 20.dp).heightIn(min = 320.dp),
@@ -117,6 +120,7 @@ private fun NewLeafEditor(
                     LeafTextField(
                         value = draft,
                         onValueChange = onDraftChange,
+                        onPost = onPost,
                         placeholder = "Write your Leaf in Markdown",
                         textStyle =
                             MaterialTheme.typography.bodyMedium.copy(

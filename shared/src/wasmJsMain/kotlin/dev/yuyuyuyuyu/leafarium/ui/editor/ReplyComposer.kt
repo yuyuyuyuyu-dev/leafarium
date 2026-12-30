@@ -43,6 +43,7 @@ fun ReplyComposer(
                 LeafTextField(
                     value = draft.text,
                     onValueChange = { draft.text = it },
+                    onPost = onPost,
                     placeholder = "Grow a reply",
                     textStyle = MaterialTheme.typography.bodyLarge.copy(fontSize = 17.sp),
                     modifier = Modifier.focusRequester(focusRequester),
