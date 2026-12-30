@@ -38,6 +38,7 @@ fun LeafItem(
     navigator: Navigator,
     modifier: Modifier = Modifier,
     horizontalPadding: Dp = 24.dp,
+    belowRepliedLeaf: Boolean = false,
 ) {
     val leaf = entry.leaf
     Column(modifier.fillMaxWidth()) {
@@ -59,6 +60,9 @@ fun LeafItem(
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 entry.share?.let { SharedByLine(sharedBy = it.sharedBy, navigator = navigator) }
                 LeafByline(leaf, navigator)
+                if (!belowRepliedLeaf) {
+                    leaf.repliedLeaf?.let { RepliedLeafLine(repliedLeaf = it, navigator = navigator) }
+                }
                 LeafBody(leaf.body)
                 LeafActions(leaf = leaf, leafarium = leafarium, navigator = navigator, onReply = { navigator.openLeaf(leaf.id) })
             }

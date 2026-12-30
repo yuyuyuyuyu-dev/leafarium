@@ -20,6 +20,7 @@ import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
@@ -41,6 +42,8 @@ class FakeSupabase {
         get() = database.likes.leavesLikedByAccount(leaves = database.leaves).map(::bodyOf)
     val leavesSharedByAccount: List<String>
         get() = database.shares.leavesSharedBy(treeId = ACCOUNT_ID, leaves = database.leaves).map(::bodyOf)
+    val repliesGrownByAccount: List<String>
+        get() = database.repliesGrownBy(treeId = ACCOUNT_ID).map(::bodyOf)
     var accountEmail: String? = null
     var reachable = true
     var signUpLinksExpired = false
@@ -70,6 +73,13 @@ class FakeSupabase {
         val leaf = database.grow(body = body, treeId = ANOTHER_ID)
         database.likes.start(leaf = leaf, likesOfOthers = likesOfOthers, likedByAccount = likedByAccount)
         database.shares.start(leaf = leaf, sharesOfOthers = sharesOfOthers, sharedByAccount = sharedByAccount)
+    }
+
+    fun replyFromAnotherTree(
+        body: String,
+        to: String,
+    ) {
+        database.grow(body = body, treeId = ANOTHER_ID, repliedLeafId = idOf(database.leaves.first { bodyOf(it) == to }))
     }
 
     fun shareFromFollowedTree(
@@ -204,6 +214,7 @@ private const val TREE_ID = "11111111-1111-1111-1111-111111111111"
 private const val ACCOUNT_ID = "22222222-2222-2222-2222-222222222222"
 private const val ANOTHER_ID = "33333333-3333-3333-3333-333333333333"
 private const val SHARING_ID = "44444444-4444-4444-4444-444444444444"
+private const val ACCOUNT_TOKEN = "fake-account-token"
 private const val SESSION_SECONDS = 3600
 
 private class FakeDatabase {
@@ -215,11 +226,13 @@ private class FakeDatabase {
     fun grow(
         body: String,
         treeId: String,
+        repliedLeafId: String? = null,
     ): JsonObject {
         val leaf =
             buildJsonObject {
                 put("id", "leaf-${leaves.size + 1}")
                 put("tree_id", treeId)
+                put("replied_leaf_id", repliedLeafId)
                 put("body", body)
                 put(
                     "grown_at",
@@ -233,6 +246,9 @@ private class FakeDatabase {
         return leaf
     }
 
+    fun repliesGrownBy(treeId: String): List<JsonObject> =
+        leaves.filter { it.getValue("tree_id").jsonPrimitive.content == treeId && repliedLeafIdOf(it) != null }
+
     fun MockRequestHandleScope.respondTo(
         request: HttpRequestData,
         table: String,
@@ -243,8 +259,8 @@ private class FakeDatabase {
             }
 
             "followed_leaves" -> {
-                val followed = profiles.leavesFollowedByAccount(leaves = leaves)
-                json(HttpStatusCode.OK, JsonArray(followed.map { withLikesAndShares(leaf = it, request = request) }))
+                val followed = profiles.leavesFollowedByAccount(leaves = leaves.filter { repliedLeafIdOf(it) == null })
+                json(HttpStatusCode.OK, JsonArray(followed.map { withReactions(leaf = it, request = request) }))
             }
 
             "likes" -> {
@@ -276,12 +292,18 @@ private class FakeDatabase {
     private fun MockRequestHandleScope.respondToLeaves(request: HttpRequestData): HttpResponseData =
         when (request.method) {
             HttpMethod.Get -> {
-                val found = leaves.filter { it.matches(request, "id") && it.matches(request, "tree_id") }
-                json(HttpStatusCode.OK, JsonArray(found.map { withLikesAndShares(leaf = it, request = request) }))
+                val found = leaves.filter { leaf -> listOf("id", "tree_id", "replied_leaf_id").all { leaf.matches(request, it) } }
+                json(HttpStatusCode.OK, JsonArray(found.map { withReactions(leaf = it, request = request) }))
             }
 
             HttpMethod.Post -> {
-                val grown = grow(body = jsonBody(request).getValue("body").jsonPrimitive.content, treeId = TREE_ID)
+                val asked = jsonBody(request)
+                val grown =
+                    grow(
+                        body = asked.getValue("body").jsonPrimitive.content,
+                        treeId = if (request.headers[HttpHeaders.Authorization] == "Bearer $ACCOUNT_TOKEN") ACCOUNT_ID else TREE_ID,
+                        repliedLeafId = repliedLeafIdOf(asked),
+                    )
                 json(HttpStatusCode.Created, JsonArray(listOf(grown)))
             }
 
@@ -290,21 +312,50 @@ private class FakeDatabase {
             }
         }
 
-    private fun withLikesAndShares(
+    private fun withReactions(
         leaf: JsonObject,
         request: HttpRequestData,
         path: String = "",
     ): JsonObject =
-        shares.withShares(
-            leaf = likes.withLikes(leaf = leaf, request = request, viewerCondition = "${path}viewer_likes.tree_id"),
-            request = request,
-            viewerCondition = "${path}viewer_shares.tree_id",
+        withReplies(
+            leaf =
+                shares.withShares(
+                    leaf = likes.withLikes(leaf = leaf, request = request, viewerCondition = "${path}viewer_likes.tree_id"),
+                    request = request,
+                    viewerCondition = "${path}viewer_shares.tree_id",
+                ),
+            viewerId = request.url.parameters["${path}viewer_replies.tree_id"]?.removePrefix("eq."),
         )
+
+    private fun withReplies(
+        leaf: JsonObject,
+        viewerId: String?,
+    ): JsonObject {
+        val replies = leaves.filter { repliedLeafIdOf(it) == idOf(leaf) }
+        val repliedLeaf = leaves.firstOrNull { idOf(it) == repliedLeafIdOf(leaf) }
+        return buildJsonObject {
+            leaf.forEach { (column, value) -> put(column, value) }
+            putJsonArray("reply_counts") {
+                add(buildJsonObject { put("count", replies.size) })
+            }
+            putJsonArray("viewer_replies") {
+                replies.filter { it.getValue("tree_id").jsonPrimitive.content == viewerId }.forEach { reply ->
+                    add(buildJsonObject { put("id", idOf(reply)) })
+                }
+            }
+            if (repliedLeaf != null) {
+                putJsonObject("replied_leaf") {
+                    put("id", idOf(repliedLeaf))
+                    put("tree_id", repliedLeaf.getValue("tree_id"))
+                }
+            }
+        }
+    }
 
     private fun embeddedLeaf(
         leaf: JsonObject,
         request: HttpRequestData,
-    ): JsonObject = withLikesAndShares(leaf = leaf, request = request, path = "leaf.")
+    ): JsonObject = withReactions(leaf = leaf, request = request, path = "leaf.")
 }
 
 private fun emailIn(token: String): String {
@@ -335,7 +386,7 @@ private fun session(): JsonObject =
 
 private fun accountSession(email: String): JsonObject =
     buildJsonObject {
-        put("access_token", "fake-account-token")
+        put("access_token", ACCOUNT_TOKEN)
         put("refresh_token", "fake-account-refresh-token")
         put("token_type", "bearer")
         put("expires_in", SESSION_SECONDS)
@@ -652,6 +703,8 @@ private fun bodyOf(leaf: JsonObject): String = leaf.getValue("body").jsonPrimiti
 
 private fun idOf(leaf: JsonObject): String = leaf.getValue("id").jsonPrimitive.content
 
+private fun repliedLeafIdOf(leaf: JsonObject): String? = leaf["replied_leaf_id"]?.jsonPrimitive?.contentOrNull
+
 private fun JsonObject.matches(
     request: HttpRequestData,
     column: String,
@@ -661,6 +714,8 @@ private fun JsonObject.matches(
         when (condition.substringBefore(".")) {
             "eq" -> value == condition.substringAfter(".")
             "neq" -> value != condition.substringAfter(".")
+            "is" -> value == condition.substringAfter(".")
+            "not" -> value != condition.substringAfter("not.is.")
             "in" -> value in condition.substringAfter("(").substringBefore(")").split(",")
             else -> error("The fake does not know the condition $condition")
         }

@@ -50,7 +50,7 @@ fun LeafActions(
         LeafAction(
             icon = Icons.Rounded.ChatBubbleOutline,
             label = "Reply",
-            count = leaf.replyCount,
+            count = leafarium.myReplies.replyCountOf(leaf),
             active = false,
             modifier = Modifier.clickable(onClick = onReply),
         )

@@ -14,4 +14,11 @@ data class Leaf(
     val likeCount: Int,
     val liked: Boolean,
     val shared: Boolean,
+    val idsOfViewerReplies: Set<String>,
+    val repliedLeaf: RepliedLeaf?,
+)
+
+data class RepliedLeaf(
+    val id: String,
+    val tree: Tree,
 )

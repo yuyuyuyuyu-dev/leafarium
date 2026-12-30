@@ -5,9 +5,9 @@ import io.github.jan.supabase.postgrest.from
 
 private const val IDS_THAT_FIT_IN_A_URL = 100
 
-internal suspend fun SupabaseClient.growersOf(leaves: List<LeafRow>): Map<String, Tree> =
+internal suspend fun SupabaseClient.growersOfLeavesAndRepliedLeaves(leaves: List<LeafRow>): Map<String, Tree> =
     leaves
-        .map { it.treeId }
+        .flatMap { listOfNotNull(it.treeId, it.repliedLeaf?.treeId) }
         .distinct()
         .chunked(IDS_THAT_FIT_IN_A_URL)
         .flatMap { idsInUrl ->
