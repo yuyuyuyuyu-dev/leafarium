@@ -42,6 +42,7 @@ import dev.yuyuyuyuyu.leafarium.ui.screen.FollowingScreen
 import dev.yuyuyuyuyu.leafarium.ui.screen.ForestScreen
 import dev.yuyuyuyuyu.leafarium.ui.screen.LeafScreen
 import dev.yuyuyuyuyu.leafarium.ui.screen.PlaceholderScreen
+import dev.yuyuyuyuyu.leafarium.ui.screen.SettingsScreen
 import dev.yuyuyuyuyu.leafarium.ui.screen.TreeScreen
 import dev.yuyuyuyuyu.leafarium.ui.tree.EditTreeDialog
 import io.github.jan.supabase.SupabaseClient
@@ -122,6 +123,7 @@ private fun FollowAccount(leafarium: Leafarium) {
     LaunchedEffect(leafarium) { myAccount.followSession() }
     LaunchedEffect(leafarium, myAccount.email, myAccount.me) { leafarium.myLeaves.load() }
     LaunchedEffect(leafarium, myAccount.email) { leafarium.myFollows.load() }
+    LaunchedEffect(leafarium, myAccount.email) { leafarium.myPushNotifications.reset() }
     LaunchedEffect(leafarium, myAccount.profile) { leafarium.myShares.load() }
 }
 
@@ -259,7 +261,7 @@ private fun ScreenContent(
         }
 
         Screen.Settings -> {
-            PlaceholderScreen("Settings", compact, modifier)
+            SettingsScreen(leafarium = leafarium, compact = compact, modifier = modifier)
         }
 
         Screen.MyTree -> {
