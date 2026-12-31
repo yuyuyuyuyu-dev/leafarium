@@ -33,6 +33,7 @@ import kotlin.time.Duration.Companion.seconds
 @OptIn(ExperimentalTestApi::class)
 class CreateAccountTest {
     private val supabase = FakeSupabase()
+    private val pushDevice = FakePushDevice()
 
     @BeforeTest
     fun forgetSession() {
@@ -144,7 +145,7 @@ class CreateAccountTest {
     private fun ComposeUiTest.open(size: DpSize) {
         setContent {
             Box(Modifier.requiredSize(size)) {
-                App(supabase.client)
+                App(supabase = supabase.client, pushDevice = pushDevice)
             }
         }
     }

@@ -22,6 +22,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import dev.yuyuyuyuyu.leafarium.data.Leafarium
 import dev.yuyuyuyuyu.leafarium.data.MyAccount
+import dev.yuyuyuyuyu.leafarium.data.PushDevice
 import dev.yuyuyuyuyu.leafarium.data.Tree
 import dev.yuyuyuyuyu.leafarium.theme.LeafariumColors
 import dev.yuyuyuyuyu.leafarium.theme.LeafariumTheme
@@ -34,8 +35,10 @@ import dev.yuyuyuyuyu.leafarium.ui.navigation.CompactTopBar
 import dev.yuyuyuyuyu.leafarium.ui.navigation.Destination
 import dev.yuyuyuyuyu.leafarium.ui.navigation.Navigator
 import dev.yuyuyuyuyu.leafarium.ui.navigation.NewLeafButton
+import dev.yuyuyuyuyu.leafarium.ui.navigation.OpenScreensOfClickedNotifications
 import dev.yuyuyuyuyu.leafarium.ui.navigation.Screen
 import dev.yuyuyuyuyu.leafarium.ui.navigation.SideNavigation
+import dev.yuyuyuyuyu.leafarium.ui.navigation.takeScreenOpenedFromNotification
 import dev.yuyuyuyuyu.leafarium.ui.screen.Aside
 import dev.yuyuyuyuyu.leafarium.ui.screen.FollowersScreen
 import dev.yuyuyuyuyu.leafarium.ui.screen.FollowingScreen
@@ -48,13 +51,17 @@ import dev.yuyuyuyuyu.leafarium.ui.tree.EditTreeDialog
 import io.github.jan.supabase.SupabaseClient
 
 @Composable
-fun App(supabase: SupabaseClient) {
+fun App(
+    supabase: SupabaseClient,
+    pushDevice: PushDevice,
+) {
     LeafariumTheme {
-        val leafarium = remember(supabase) { Leafarium(supabase) }
+        val leafarium = remember(supabase) { Leafarium(supabase = supabase, pushDevice = pushDevice) }
         val myAccount = leafarium.myAccount
         val myLeaves = leafarium.myLeaves
         FollowAccount(leafarium)
-        var backStack by remember { mutableStateOf(listOf<Screen>(Screen.Forest)) }
+        var backStack by remember { mutableStateOf(listOfNotNull(Screen.Forest, takeScreenOpenedFromNotification())) }
+        OpenScreensOfClickedNotifications { opened -> backStack = backStack + opened }
         var writingLeaf by remember { mutableStateOf(false) }
         var treeToEdit by remember { mutableStateOf<Tree?>(null) }
         var authScreen by remember { mutableStateOf<AuthScreen?>(null) }
@@ -123,7 +130,7 @@ private fun FollowAccount(leafarium: Leafarium) {
     LaunchedEffect(leafarium) { myAccount.followSession() }
     LaunchedEffect(leafarium, myAccount.email, myAccount.me) { leafarium.myLeaves.load() }
     LaunchedEffect(leafarium, myAccount.email) { leafarium.myFollows.load() }
-    LaunchedEffect(leafarium, myAccount.email) { leafarium.myPushNotifications.reset() }
+    LaunchedEffect(leafarium, myAccount.email) { leafarium.myPushNotifications.load() }
     LaunchedEffect(leafarium, myAccount.profile) { leafarium.myShares.load() }
 }
 

@@ -30,6 +30,7 @@ import kotlin.time.Duration.Companion.seconds
 @OptIn(ExperimentalTestApi::class)
 class KotlinCodeHighlightTest {
     private val supabase = FakeSupabase()
+    private val pushDevice = FakePushDevice()
 
     @BeforeTest
     fun forgetSession() {
@@ -42,7 +43,7 @@ class KotlinCodeHighlightTest {
             // Arrange
             setContent {
                 Box(Modifier.requiredSize(DpSize(1280.dp, 900.dp))) {
-                    App(supabase.client)
+                    App(supabase = supabase.client, pushDevice = pushDevice)
                 }
             }
             onNodeWithContentDescription("What is growing on your Tree?")

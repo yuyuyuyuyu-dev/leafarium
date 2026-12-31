@@ -2,20 +2,23 @@ package dev.yuyuyuyuyu.leafarium.nonspec
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.requiredSize
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
-import androidx.compose.ui.test.SemanticsMatcher
-import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
-import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
-import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.isOff
+import androidx.compose.ui.test.isOn
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.v2.runComposeUiTest
@@ -24,19 +27,15 @@ import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import dev.yuyuyuyuyu.leafarium.App
 import kotlinx.browser.window
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.withContext
-import kotlinx.coroutines.withTimeout
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
-import kotlin.time.Duration.Companion.milliseconds
-import kotlin.time.Duration.Companion.seconds
+import kotlin.test.assertEquals
 
 @OptIn(ExperimentalTestApi::class)
 class PushNotificationSettingsTest {
     private val supabase = FakeSupabase()
+    private val pushDevice = FakePushDevice()
 
     @BeforeTest
     fun forgetSession() {
@@ -72,7 +71,7 @@ class PushNotificationSettingsTest {
             followEmailedLink(email = "tree@example.com")
             open(compact)
             openSettings()
-            onNodeWithText("Push notifications").performClick()
+            turnOnPushNotifications()
 
             topics.forEach { topic ->
                 // Act
@@ -93,16 +92,17 @@ class PushNotificationSettingsTest {
             followEmailedLink(email = "tree@example.com")
             open(compact)
             openSettings()
-            onNodeWithText("Push notifications").performClick()
+            turnOnPushNotifications()
             onNodeWithText("Likes and shares").performClick()
 
             // Act
             onNodeWithText("Push notifications").performClick()
 
             // Assert
+            waitUntilDisplayed(hasText("Push notifications") and isOff())
             onNodeWithText("Likes and shares").assertIsOff().assertIsNotEnabled()
             onNodeWithText("Replies").assertIsOn().assertIsNotEnabled()
-            onNodeWithText("Push notifications").performClick()
+            turnOnPushNotifications()
             onNodeWithText("Likes and shares").assertIsOff().assertIsEnabled()
         }
 
@@ -113,7 +113,7 @@ class PushNotificationSettingsTest {
             followEmailedLink(email = "tree@example.com")
             open(compact)
             openSettings()
-            onNodeWithText("Push notifications").performClick()
+            turnOnPushNotifications()
             onNodeWithText("Replies").performClick()
 
             // Act
@@ -126,6 +126,28 @@ class PushNotificationSettingsTest {
         }
 
     @Test
+    fun shouldKeepTheChoicesAfterTheAppIsReopened() =
+        runComposeUiTest {
+            // Arrange
+            var openings by mutableStateOf(1)
+            followEmailedLink(email = "tree@example.com")
+            setContent { key(openings) { AppOf(size = compact) } }
+            openSettings()
+            turnOnPushNotifications()
+            onNodeWithText("Replies").performClick()
+            waitForIdle()
+
+            // Act
+            openings = 2
+            openSettings()
+
+            // Assert
+            waitUntilDisplayed(hasText("Push notifications") and isOn())
+            waitUntilDisplayed(hasText("Replies") and isOff())
+            assertEquals(expected = listOf(pushDevice.subscription?.endpoint), actual = supabase.endpointsSubscribedByAccount)
+        }
+
+    @Test
     fun shouldAskGuestsToSignIn() =
         runComposeUiTest {
             // Arrange
@@ -135,17 +157,9 @@ class PushNotificationSettingsTest {
             onNodeWithText("Settings").performClick()
 
             // Assert
-            waitUntil(hasText("Sign in to choose your notifications."))
+            waitUntilDisplayed(hasText("Sign in to choose your notifications."))
             onNodeWithText("Push notifications").assertDoesNotExist()
         }
-
-    private suspend fun ComposeUiTest.openSettings() {
-        waitUntil(hasContentDescription("Account"))
-        onNodeWithContentDescription("Account").performClick()
-        waitUntil(hasText("Settings"))
-        onNodeWithText("Settings").performClick()
-        waitUntil(hasText("Push notifications"))
-    }
 
     private fun followEmailedLink(email: String) {
         supabase.accountEmail = email
@@ -154,25 +168,16 @@ class PushNotificationSettingsTest {
     }
 
     private fun ComposeUiTest.open(size: DpSize) {
-        setContent {
-            CompositionLocalProvider(LocalDensity provides Density(DENSITY_THAT_FITS_THE_COMPACT_LAYOUT)) {
-                Box(Modifier.requiredSize(size)) {
-                    App(supabase.client)
-                }
-            }
-        }
+        setContent { AppOf(size = size) }
     }
 
-    private suspend fun ComposeUiTest.waitUntil(matcher: SemanticsMatcher) {
-        withContext(Dispatchers.Default) {
-            withTimeout(5.seconds) {
-                while (onAllNodes(matcher).fetchSemanticsNodes().isEmpty()) {
-                    delay(10.milliseconds)
-                    awaitIdle()
-                }
+    @Composable
+    private fun AppOf(size: DpSize) {
+        CompositionLocalProvider(LocalDensity provides Density(DENSITY_THAT_FITS_THE_COMPACT_LAYOUT)) {
+            Box(Modifier.requiredSize(size)) {
+                App(supabase = supabase.client, pushDevice = pushDevice)
             }
         }
-        onNode(matcher).assertIsDisplayed()
     }
 
     private companion object {
