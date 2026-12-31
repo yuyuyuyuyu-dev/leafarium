@@ -9,6 +9,7 @@ import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -52,7 +53,7 @@ class FollowersListTest {
             supabase.plantAnotherTree(handle = "mina", followingAccount = true)
             followEmailedLink(email = "tree@example.com")
             open(compact)
-            waitUntil(hasText("Sign out"))
+            waitUntil(hasContentDescription("Account"))
             onNodeWithText("My Tree").performClick()
             waitUntil(hasText("Followers"))
 
@@ -72,7 +73,7 @@ class FollowersListTest {
             supabase.growOnAnotherTree(body = "Grown by Mina")
             followEmailedLink(email = "tree@example.com")
             open(compact)
-            waitUntil(hasText("Sign out"))
+            waitUntil(hasContentDescription("Account"))
             onNodeWithText("My Tree").performClick()
             waitUntil(hasText("Followers"))
             onNodeWithText("Followers").performClick()
@@ -92,7 +93,7 @@ class FollowersListTest {
             supabase.plantAnotherTree(handle = "mina", followingAccount = true)
             followEmailedLink(email = "tree@example.com")
             open(compact)
-            waitUntil(hasText("Sign out"))
+            waitUntil(hasContentDescription("Account"))
             onNodeWithText("My Tree").performClick()
             waitUntil(hasText("Followers"))
             onNodeWithText("Followers").performClick()
@@ -114,7 +115,7 @@ class FollowersListTest {
             supabase.plantAnotherTree(handle = "mina", followedByAccount = true)
             followEmailedLink(email = "tree@example.com")
             open(compact)
-            waitUntil(hasText("Sign out"))
+            waitUntil(hasContentDescription("Account"))
             onNodeWithText("My Tree").performClick()
             waitUntil(hasText("Following"))
             onNodeWithText("Following").performClick()
@@ -137,7 +138,7 @@ class FollowersListTest {
             supabase.plantAnotherTree(handle = "mina", followingAccount = true)
             followEmailedLink(email = "tree@example.com")
             open(compact)
-            waitUntil(hasText("Sign out"))
+            waitUntil(hasContentDescription("Account"))
             onNodeWithText("My Tree").performClick()
             waitUntil(hasText("Followers"))
             supabase.reachable = false

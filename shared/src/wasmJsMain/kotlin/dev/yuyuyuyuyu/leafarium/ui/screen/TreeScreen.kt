@@ -63,6 +63,7 @@ fun TreeScreen(
     leafarium: Leafarium,
     navigator: Navigator,
     modifier: Modifier = Modifier,
+    headerAction: @Composable () -> Unit = {},
 ) {
     val myLeaves = leafarium.myLeaves
     val mine = handle == myLeaves.tree.handle
@@ -85,6 +86,7 @@ fun TreeScreen(
                 subtitle = visited?.let { "${it.leaves.size} Leaves" },
                 onBack = navigator.back,
                 divider = false,
+                action = headerAction,
             )
         }
         when (lookup) {
