@@ -28,6 +28,7 @@ import dev.yuyuyuyuyu.leafarium.theme.LeafariumTheme
 import dev.yuyuyuyuyu.leafarium.ui.auth.AuthFlow
 import dev.yuyuyuyuyu.leafarium.ui.auth.AuthScreen
 import dev.yuyuyuyuyu.leafarium.ui.editor.NewLeafDialog
+import dev.yuyuyuyuyu.leafarium.ui.navigation.AccountMenu
 import dev.yuyuyuyuyu.leafarium.ui.navigation.CompactBottomBar
 import dev.yuyuyuyuyu.leafarium.ui.navigation.CompactTopBar
 import dev.yuyuyuyuyu.leafarium.ui.navigation.Destination
@@ -267,6 +268,11 @@ private fun ScreenContent(
                 leafarium = leafarium,
                 navigator = navigator,
                 modifier = modifier,
+                headerAction = {
+                    if (compact) {
+                        AccountMenu(navigator = navigator, myAccount = leafarium.myAccount)
+                    }
+                },
             )
         }
 

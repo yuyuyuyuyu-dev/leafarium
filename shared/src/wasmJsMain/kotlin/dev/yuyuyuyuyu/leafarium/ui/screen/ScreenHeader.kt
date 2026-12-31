@@ -28,13 +28,19 @@ fun ScreenHeader(
     subtitle: String? = null,
     onBack: (() -> Unit)? = null,
     divider: Boolean = true,
+    action: @Composable () -> Unit = {},
 ) {
     Column(modifier.fillMaxWidth()) {
         Row(
             modifier =
                 Modifier
                     .heightIn(min = 68.dp)
-                    .padding(horizontal = if (onBack == null) 24.dp else 12.dp, vertical = 12.dp),
+                    .padding(
+                        start = if (onBack == null) 24.dp else 12.dp,
+                        end = if (onBack == null) 24.dp else 8.dp,
+                        top = 12.dp,
+                        bottom = 12.dp,
+                    ),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
@@ -43,7 +49,7 @@ fun ScreenHeader(
                     Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back")
                 }
             }
-            Column {
+            Column(Modifier.weight(1f)) {
                 Text(
                     text = title,
                     style = if (onBack == null) MaterialTheme.typography.headlineSmall else MaterialTheme.typography.titleLarge,
@@ -53,6 +59,7 @@ fun ScreenHeader(
                     Text(subtitle, style = MaterialTheme.typography.bodySmall, color = LeafariumColors.Muted)
                 }
             }
+            action()
         }
         if (divider) {
             HorizontalDivider(color = LeafariumColors.Line)

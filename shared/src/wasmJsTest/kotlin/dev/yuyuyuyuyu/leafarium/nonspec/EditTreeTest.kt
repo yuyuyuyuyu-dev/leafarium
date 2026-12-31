@@ -11,6 +11,7 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -133,7 +134,7 @@ class EditTreeTest {
         }
 
     private suspend fun ComposeUiTest.startEditingMyTree() {
-        waitUntil(hasText("Sign out"))
+        waitUntil(hasContentDescription("Account"))
         onNodeWithText("My Tree").performClick()
         waitUntil(hasText("Edit Tree"))
         onNodeWithText("Edit Tree").performClick()

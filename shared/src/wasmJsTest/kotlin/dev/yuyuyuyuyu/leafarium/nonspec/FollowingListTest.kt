@@ -10,6 +10,7 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -53,7 +54,7 @@ class FollowingListTest {
             supabase.plantAnotherTree(handle = "mina", followedByAccount = true)
             followEmailedLink(email = "tree@example.com")
             open(compact)
-            waitUntil(hasText("Sign out"))
+            waitUntil(hasContentDescription("Account"))
             onNodeWithText("My Tree").performClick()
             waitUntil(hasText("Following"))
 
@@ -72,7 +73,7 @@ class FollowingListTest {
             supabase.plantAnotherTree(handle = "mina", followedByAccount = true)
             followEmailedLink(email = "tree@example.com")
             open(compact)
-            waitUntil(hasText("Sign out"))
+            waitUntil(hasContentDescription("Account"))
             onNodeWithText("My Tree").performClick()
             waitUntil(hasText("Following"))
             onNodeWithText("Following").performClick()

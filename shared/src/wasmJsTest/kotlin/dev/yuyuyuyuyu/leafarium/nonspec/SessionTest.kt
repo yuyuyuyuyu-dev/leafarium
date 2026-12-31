@@ -9,7 +9,9 @@ import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.v2.runComposeUiTest
@@ -80,6 +82,8 @@ class SessionTest {
             // Arrange
             followEmailedLink(email = "tree@example.com")
             open(compact)
+            waitUntil(hasContentDescription("Account"))
+            onNodeWithContentDescription("Account").performClick()
             waitUntil(hasText("Sign out"))
 
             // Act
@@ -87,7 +91,7 @@ class SessionTest {
 
             // Assert
             waitUntil(hasText("Sign in"))
-            onNodeWithText("Sign out").assertDoesNotExist()
+            onNodeWithContentDescription("Account").assertDoesNotExist()
         }
 
     @Test
