@@ -37,6 +37,7 @@ import kotlin.time.Duration.Companion.seconds
 @OptIn(ExperimentalTestApi::class)
 class EditedTreeTest {
     private val supabase = FakeSupabase()
+    private val pushDevice = FakePushDevice()
 
     @BeforeTest
     fun forgetSession() {
@@ -109,7 +110,7 @@ class EditedTreeTest {
         setContent {
             CompositionLocalProvider(LocalDensity provides Density(DENSITY_THAT_FITS_THE_COMPACT_LAYOUT)) {
                 Box(Modifier.requiredSize(size)) {
-                    App(supabase.client)
+                    App(supabase = supabase.client, pushDevice = pushDevice)
                 }
             }
         }

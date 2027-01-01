@@ -19,7 +19,9 @@
     "packageJson": {
       "dependencies": [
         "npm:@biomejs/biome@2.6.12",
+        "npm:@types/node@26.6.12",
         "npm:deno@2.9.10",
+        "npm:http_ece@1.2.3",
         "npm:postgres@4.4.0",
         "npm:supabase@3.8.0"
       ]

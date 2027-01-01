@@ -17,6 +17,7 @@ import androidx.compose.material3.SwitchColors
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -28,8 +29,12 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import dev.yuyuyuyuyu.leafarium.data.Leafarium
-import dev.yuyuyuyuyu.leafarium.data.PushNotificationSettings
+import dev.yuyuyuyuyu.leafarium.data.MyPushNotifications
+import dev.yuyuyuyuyu.leafarium.data.PushNotificationProblem
+import dev.yuyuyuyuyu.leafarium.data.PushTopics
 import dev.yuyuyuyuyu.leafarium.theme.LeafariumColors
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.launch
 
 @Composable
 fun SettingsScreen(
@@ -37,7 +42,6 @@ fun SettingsScreen(
     compact: Boolean,
     modifier: Modifier = Modifier,
 ) {
-    val myPushNotifications = leafarium.myPushNotifications
     Column(modifier.verticalScroll(rememberScrollState())) {
         if (!compact) {
             ScreenHeader(title = "Settings")
@@ -46,8 +50,7 @@ fun SettingsScreen(
             EmptyState("Sign in to choose your notifications.")
         } else {
             PushNotificationSection(
-                settings = myPushNotifications.settings,
-                onChange = { myPushNotifications.change(to = it) },
+                myPushNotifications = leafarium.myPushNotifications,
                 rowPadding = if (compact) 16.dp else 20.dp,
                 modifier = Modifier.padding(horizontal = if (compact) 16.dp else 24.dp, vertical = 20.dp),
             )
@@ -57,61 +60,111 @@ fun SettingsScreen(
 
 @Composable
 private fun PushNotificationSection(
-    settings: PushNotificationSettings,
-    onChange: (PushNotificationSettings) -> Unit,
+    myPushNotifications: MyPushNotifications,
     rowPadding: Dp,
     modifier: Modifier = Modifier,
 ) {
+    val problem = myPushNotifications.problem
+    val scope = rememberCoroutineScope()
     Column(modifier, verticalArrangement = Arrangement.spacedBy(20.dp)) {
-        AllPushNotificationsSwitch(
-            checked = settings.enabled,
-            onCheckedChange = { onChange(settings.copy(enabled = it)) },
-            horizontalPadding = rowPadding,
-        )
-        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(
-                text = "Notify me about",
-                style = MaterialTheme.typography.labelMedium,
-                fontWeight = FontWeight.SemiBold,
-                color = LeafariumColors.Muted,
-                modifier = Modifier.padding(start = rowPadding, end = rowPadding, bottom = 4.dp).semantics { heading() },
-            )
-            NotificationSwitch(
-                label = "Replies",
-                checked = settings.replies,
-                onCheckedChange = { onChange(settings.copy(replies = it)) },
-                enabled = settings.enabled,
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            AllPushNotificationsSwitch(
+                checked = myPushNotifications.enabled,
+                onCheckedChange = { wanted ->
+                    scope.launch(start = CoroutineStart.UNDISPATCHED) {
+                        if (wanted) myPushNotifications.turnOn() else myPushNotifications.turnOff()
+                    }
+                },
+                supported = problem != PushNotificationProblem.Unsupported,
+                changing = myPushNotifications.changing,
                 horizontalPadding = rowPadding,
             )
-            NotificationSwitch(
-                label = "Likes and shares",
-                checked = settings.likesAndShares,
-                onCheckedChange = { onChange(settings.copy(likesAndShares = it)) },
-                enabled = settings.enabled,
-                horizontalPadding = rowPadding,
-            )
-            NotificationSwitch(
-                label = "New followers",
-                checked = settings.newFollowers,
-                onCheckedChange = { onChange(settings.copy(newFollowers = it)) },
-                enabled = settings.enabled,
-                horizontalPadding = rowPadding,
-            )
-            NotificationSwitch(
-                label = "New Leaves from Trees you follow",
-                checked = settings.newLeavesFromFollowedTrees,
-                onCheckedChange = { onChange(settings.copy(newLeavesFromFollowedTrees = it)) },
-                enabled = settings.enabled,
-                horizontalPadding = rowPadding,
-            )
+            if (problem != null) {
+                Text(
+                    text = problem.explanation,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = if (problem == PushNotificationProblem.NotChanged) MaterialTheme.colorScheme.error else LeafariumColors.Muted,
+                    modifier = Modifier.padding(horizontal = rowPadding),
+                )
+            }
         }
+        TopicSwitches(
+            topics = myPushNotifications.topics,
+            onChoose = { chosen -> scope.launch { myPushNotifications.choose(chosen) } },
+            enabled = myPushNotifications.enabled,
+            rowPadding = rowPadding,
+        )
     }
 }
+
+@Composable
+private fun TopicSwitches(
+    topics: PushTopics,
+    onChoose: (PushTopics) -> Unit,
+    enabled: Boolean,
+    rowPadding: Dp,
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text(
+            text = "Notify me about",
+            style = MaterialTheme.typography.labelMedium,
+            fontWeight = FontWeight.SemiBold,
+            color = LeafariumColors.Muted,
+            modifier = Modifier.padding(start = rowPadding, end = rowPadding, bottom = 4.dp).semantics { heading() },
+        )
+        NotificationSwitch(
+            label = "Replies",
+            checked = topics.replies,
+            onCheckedChange = { onChoose(topics.copy(replies = it)) },
+            enabled = enabled,
+            horizontalPadding = rowPadding,
+        )
+        NotificationSwitch(
+            label = "Likes and shares",
+            checked = topics.likesAndShares,
+            onCheckedChange = { onChoose(topics.copy(likesAndShares = it)) },
+            enabled = enabled,
+            horizontalPadding = rowPadding,
+        )
+        NotificationSwitch(
+            label = "New followers",
+            checked = topics.newFollowers,
+            onCheckedChange = { onChoose(topics.copy(newFollowers = it)) },
+            enabled = enabled,
+            horizontalPadding = rowPadding,
+        )
+        NotificationSwitch(
+            label = "New Leaves from Trees you follow",
+            checked = topics.newLeavesFromFollowedTrees,
+            onCheckedChange = { onChoose(topics.copy(newLeavesFromFollowedTrees = it)) },
+            enabled = enabled,
+            horizontalPadding = rowPadding,
+        )
+    }
+}
+
+private val PushNotificationProblem.explanation: String
+    get() =
+        when (this) {
+            PushNotificationProblem.Unsupported -> {
+                "This browser cannot receive push notifications. On iPhone and iPad, add Leafarium to the Home Screen first."
+            }
+
+            PushNotificationProblem.Blocked -> {
+                "Your browser blocks notifications from Leafarium. Allow them in the browser's settings for this site."
+            }
+
+            PushNotificationProblem.NotChanged -> {
+                "Could not change your notifications. Try again."
+            }
+        }
 
 @Composable
 private fun AllPushNotificationsSwitch(
     checked: Boolean,
     onCheckedChange: (Boolean) -> Unit,
+    supported: Boolean,
+    changing: Boolean,
     horizontalPadding: Dp,
 ) {
     Row(
@@ -120,7 +173,7 @@ private fun AllPushNotificationsSwitch(
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(16.dp))
                 .background(if (checked) LeafariumColors.PrimarySoft else LeafariumColors.Chip)
-                .toggleable(value = checked, role = Role.Switch, onValueChange = onCheckedChange)
+                .toggleable(value = checked, enabled = supported && !changing, role = Role.Switch, onValueChange = onCheckedChange)
                 .heightIn(min = 72.dp)
                 .padding(horizontal = horizontalPadding, vertical = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -132,7 +185,7 @@ private fun AllPushNotificationsSwitch(
             color = if (checked) LeafariumColors.PrimaryDeep else LeafariumColors.Ink,
             modifier = Modifier.weight(1f),
         )
-        Switch(checked = checked, onCheckedChange = null, colors = settingSwitchColors())
+        Switch(checked = checked, onCheckedChange = null, enabled = supported, colors = settingSwitchColors())
     }
 }
 

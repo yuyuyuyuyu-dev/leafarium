@@ -10,11 +10,16 @@
 			"MAIL_FROM": "Leafarium <hello@leafarium.test>",
 			"SMTP_HOST": "inbucket",
 			"SMTP_PORT": "1025",
-			"SIGN_UP_LINK_SECRET": "local-sign-up-link-secret"
+			"SIGN_UP_LINK_SECRET": "local-sign-up-link-secret",
+			"SEND_PUSH_SECRET": "local-send-push-secret",
+			"VAPID_SUBJECT": "mailto:hello@leafarium.test",
+			"VAPID_PUBLIC_KEY": "BJFSLHdX5WrdQDSfam351OyIgtrkTE7MJbORQBjtXsdAhMx5c35C9z8MMvXxWMAi6qRcF-FFF5ak-7jTMsf7y5M",
+			"VAPID_PRIVATE_KEY": "wmzo_oT4zeptJcrXkOloQWqwagZ6mfV2SvdREBgCT_o"
 		}
 	},
 	"functions": {
 		"send-link": { "verify_jwt": false },
-		"create-account": { "verify_jwt": false }
+		"create-account": { "verify_jwt": false },
+		"send-push": { "verify_jwt": false }
 	}
 }

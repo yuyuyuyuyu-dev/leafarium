@@ -44,6 +44,8 @@ class FakeSupabase {
         get() = database.shares.leavesSharedBy(treeId = ACCOUNT_ID, leaves = database.leaves).map(::bodyOf)
     val repliesGrownByAccount: List<String>
         get() = database.repliesGrownBy(treeId = ACCOUNT_ID).map(::bodyOf)
+    val endpointsSubscribedByAccount: List<String>
+        get() = database.pushNotifications.endpointsSubscribedByAccount
     var accountEmail: String? = null
     var reachable = true
     var signUpLinksExpired = false
@@ -227,6 +229,7 @@ private class FakeDatabase {
     val profiles = FakeProfiles(accountId = ACCOUNT_ID, anotherId = ANOTHER_ID, follows = follows)
     val likes = FakeLikes(accountId = ACCOUNT_ID)
     val shares = FakeShares(accountId = ACCOUNT_ID)
+    val pushNotifications = FakePushNotifications()
 
     val handlesFollowedByAccount: List<String>
         get() =
@@ -299,7 +302,7 @@ private class FakeDatabase {
             }
 
             else -> {
-                notFound(request.url.encodedPath)
+                with(pushNotifications) { respondTo(request = request, table = table) }
             }
         }
 
@@ -755,6 +758,61 @@ private class FakeShares(
     ) {
         shares.add(0, FakeShare(treeId = treeId, leafId = leafId, sharedAt = Clock.System.now().toString()))
     }
+}
+
+private class FakePushNotifications {
+    private val subscriptions = mutableListOf<JsonObject>()
+    private var topics: JsonObject? = null
+
+    val endpointsSubscribedByAccount: List<String>
+        get() = subscriptions.map { it.getValue("endpoint").jsonPrimitive.content }
+
+    fun MockRequestHandleScope.respondTo(
+        request: HttpRequestData,
+        table: String,
+    ): HttpResponseData =
+        when (table) {
+            "push_subscriptions" -> respondToSubscriptions(request)
+            "push_topics" -> respondToTopics(request)
+            else -> notFound(request.url.encodedPath)
+        }
+
+    private fun MockRequestHandleScope.respondToSubscriptions(request: HttpRequestData): HttpResponseData =
+        when (request.method) {
+            HttpMethod.Get -> {
+                json(HttpStatusCode.OK, JsonArray(subscriptions))
+            }
+
+            HttpMethod.Post -> {
+                subscriptions.add(jsonBody(request))
+                respond(content = "", status = HttpStatusCode.Created)
+            }
+
+            HttpMethod.Delete -> {
+                subscriptions.removeAll { it.matches(request, "endpoint") }
+                respond(content = "", status = HttpStatusCode.NoContent)
+            }
+
+            else -> {
+                notFound(request.url.encodedPath)
+            }
+        }
+
+    private fun MockRequestHandleScope.respondToTopics(request: HttpRequestData): HttpResponseData =
+        when (request.method) {
+            HttpMethod.Get -> {
+                json(HttpStatusCode.OK, JsonArray(listOfNotNull(topics)))
+            }
+
+            HttpMethod.Post -> {
+                topics = jsonBody(request)
+                respond(content = "", status = HttpStatusCode.Created)
+            }
+
+            else -> {
+                notFound(request.url.encodedPath)
+            }
+        }
 }
 
 private fun bodyOf(leaf: JsonObject): String = leaf.getValue("body").jsonPrimitive.content
