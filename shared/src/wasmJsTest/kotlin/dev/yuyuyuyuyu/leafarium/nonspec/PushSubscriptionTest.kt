@@ -101,7 +101,7 @@ class PushSubscriptionTest {
     fun shouldExplainThatTheBrowserBlocksNotifications() =
         runComposeUiTest {
             // Arrange
-            pushDevice.allowsNotifications = false
+            pushDevice.answerToQuestion = FakePushDevice.AnswerToQuestion.Block
             followEmailedLink(email = "tree@example.com")
             open(compact)
             openSettings()
@@ -185,8 +185,6 @@ class PushSubscriptionTest {
     private companion object {
         const val DENSITY_THAT_FITS_THE_COMPACT_LAYOUT = 0.75f
         val compact = DpSize(400.dp, 800.dp)
-        val wide = DpSize(1024.dp, 768.dp)
-        val topics = listOf("Replies", "Likes and shares", "New followers", "New Leaves from Trees you follow")
     }
 }
 

@@ -60,21 +60,26 @@ class MyPushNotifications(
 
     suspend fun turnOn() {
         change {
+            enabled = true
+            problem = null
+            val allowed = device.askToAllowNotifications()
+            enabled = allowed && subscribe()
             problem =
                 when {
-                    !device.askToAllowNotifications() -> if (device.blocksNotifications) PushNotificationProblem.Blocked else null
-                    subscribe() -> null
-                    else -> PushNotificationProblem.NotChanged
+                    enabled -> null
+                    allowed -> PushNotificationProblem.NotChanged
+                    device.blocksNotifications -> PushNotificationProblem.Blocked
+                    else -> null
                 }
         }
     }
 
     suspend fun turnOff() {
         change {
-            val subscription = device.currentSubscription()
-            device.unsubscribe()
             enabled = false
             problem = null
+            val subscription = device.currentSubscription()
+            device.unsubscribe()
             if (subscription != null) {
                 reaching {
                     supabase.from("push_subscriptions").delete { filter { eq("endpoint", subscription.endpoint) } }
@@ -134,7 +139,7 @@ class MyPushNotifications(
 
     private suspend fun subscribe(): Boolean {
         val subscription = device.subscribe() ?: return false
-        enabled =
+        val saved =
             reaching {
                 supabase.from("push_subscriptions").insert(
                     NewPushSubscription(
@@ -144,10 +149,10 @@ class MyPushNotifications(
                     ),
                 )
             }
-        if (!enabled) {
+        if (!saved) {
             device.unsubscribe()
         }
-        return enabled
+        return saved
     }
 
     private fun problemOfDevice(): PushNotificationProblem? =

@@ -75,7 +75,8 @@ private fun PushNotificationSection(
                         if (wanted) myPushNotifications.turnOn() else myPushNotifications.turnOff()
                     }
                 },
-                enabled = !myPushNotifications.changing && problem != PushNotificationProblem.Unsupported,
+                supported = problem != PushNotificationProblem.Unsupported,
+                changing = myPushNotifications.changing,
                 horizontalPadding = rowPadding,
             )
             if (problem != null) {
@@ -162,7 +163,8 @@ private val PushNotificationProblem.explanation: String
 private fun AllPushNotificationsSwitch(
     checked: Boolean,
     onCheckedChange: (Boolean) -> Unit,
-    enabled: Boolean,
+    supported: Boolean,
+    changing: Boolean,
     horizontalPadding: Dp,
 ) {
     Row(
@@ -171,7 +173,7 @@ private fun AllPushNotificationsSwitch(
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(16.dp))
                 .background(if (checked) LeafariumColors.PrimarySoft else LeafariumColors.Chip)
-                .toggleable(value = checked, enabled = enabled, role = Role.Switch, onValueChange = onCheckedChange)
+                .toggleable(value = checked, enabled = supported && !changing, role = Role.Switch, onValueChange = onCheckedChange)
                 .heightIn(min = 72.dp)
                 .padding(horizontal = horizontalPadding, vertical = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -183,7 +185,7 @@ private fun AllPushNotificationsSwitch(
             color = if (checked) LeafariumColors.PrimaryDeep else LeafariumColors.Ink,
             modifier = Modifier.weight(1f),
         )
-        Switch(checked = checked, onCheckedChange = null, enabled = enabled, colors = settingSwitchColors())
+        Switch(checked = checked, onCheckedChange = null, enabled = supported, colors = settingSwitchColors())
     }
 }
 
